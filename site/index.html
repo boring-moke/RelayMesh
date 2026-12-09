@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RelayMesh v2.0 — Zero-Trust Remote Control &amp; 0.1s Emergency Kill Switch</title>
+  <meta
+    name="description"
+    content="Pure-Go, zero-Electron remote desktop, terminal, and multi-exit encrypted proxy across Windows, macOS, Linux, iOS, and Android — with mandatory rotating passcodes and a 0.1s Emergency Kill Switch."
+  />
+  <meta name="theme-color" content="#060913" />
+  <meta property="og:title" content="RelayMesh v2.0 — Zero-Trust Remote Control with 0.1s Emergency Kill Switch" />
+  <meta
+    property="og:description"
+    content="Control all your computers from any laptop or phone over single-port TLS 1.3 — while keeping absolute 0.1s host kill-switch sovereignty. MIT open source."
+  />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="./assets/cover-promo-v2.jpg" />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23060913'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%2310B981' stroke-opacity='.55' stroke-width='2.5'/%3E%3Cpath d='M18 42L32 16l14 26M23 34h18' stroke='%2338BDF8' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='32' cy='16' r='4.5' fill='%2310B981'/%3E%3Ccircle cx='18' cy='42' r='4.5' fill='%2338BDF8'/%3E%3Ccircle cx='46' cy='42' r='4.5' fill='%2310B981'/%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-mesh" aria-hidden="true"></div>
+
+  <!-- =====================================================================
+       STICKY FROSTED HEADER
+       ===================================================================== -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="RelayMesh Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 17L12 5L19 17M8 13.5H16" stroke="#38BDF8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="12" cy="5" r="2.2" fill="#10B981" />
+            <circle cx="5" cy="17" r="2.2" fill="#38BDF8" />
+            <circle cx="19" cy="17" r="2.2" fill="#10B981" />
+          </svg>
+        </span>
+        <span>RelayMesh</span>
+        <span class="brand-version">v2.0.0</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#kill-switch-demo" data-i18n="nav.demo">0.1s Kill Demo</a>
+        <a href="#features" data-i18n="nav.features">Security &amp; AI</a>
+        <a href="#showcase" data-i18n="nav.showcase">Real UI</a>
+        <a href="#compare" data-i18n="nav.compare">Compare</a>
+        <a href="#calculator" data-i18n="nav.calculator">Savings</a>
+        <a href="#pricing" data-i18n="nav.pricing">Pricing</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-switch" role="group" aria-label="Language Switcher">
+          <button type="button" class="lang-btn active" data-lang-btn="en">EN</button>
+          <button type="button" class="lang-btn" data-lang-btn="zh">中文</button>
+        </div>
+
+        <a
+          id="navGithubLink"
+          class="nav-github"
+          href="https://github.com/boring-moke/RelayMesh"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.46-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.9 1.57 2.35 1.12 2.92.86.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.73 0 0 .84-.27 2.75 1.05A9.3 9.3 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.63 1.03 2.75 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z" />
+          </svg>
+          <span class="nav-github-text">GitHub</span>
+        </a>
+
+        <button type="button" id="mobileMenuBtn" class="menu-toggle" aria-label="Open menu" aria-expanded="false">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
+    <a href="#kill-switch-demo" data-i18n="nav.demo">0.1s Kill Demo</a>
+    <a href="#features" data-i18n="nav.features">Security &amp; AI</a>
+    <a href="#showcase" data-i18n="nav.showcase">Real UI</a>
+    <a href="#compare" data-i18n="nav.compare">Compare</a>
+    <a href="#calculator" data-i18n="nav.calculator">Savings</a>
+    <a href="#pricing" data-i18n="nav.pricing">Pricing</a>
+    <button type="button" class="btn btn-primary btn-sm" data-open-waitlist="pro" data-i18n="nav.earlyAccess">Join Early-Bird Cloud</button>
+  </div>
+
+  <main id="top">
+    <!-- ===================================================================
+         HERO SECTION + SMART OS AUTO-DETECT DOWNLOAD
+         =================================================================== -->
+    <section class="hero">
+      <div class="container">
+        <div class="eyebrow">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
+          <span data-i18n="hero.eyebrow">RelayMesh v2.0.0 · MIT Open Source · Pure-Go Zero-Electron</span>
+        </div>
+
+        <h1 class="hero-title">
+          <span data-i18n="hero.titleStart">Pocket Every Computer You Own.</span>
+          <br />
+          <span class="gradient-text" data-i18n="hero.titleHighlight">Keep the 0.1s Kill Switch in Your Hand.</span>
+        </h1>
+
+        <p class="hero-sub" data-i18n="hero.subtitle">
+          Encrypted remote desktop, shell, and isolated multi-exit proxy over a single TLS 1.3 port (:33000).
+          Zero permanent passwords, zero Electron bloat, native across Windows, macOS, Linux, iOS &amp; Android — self-host free forever or launch in 30 seconds on Managed Cloud.
+        </p>
+
+        <div class="hero-cta-row">
+          <!-- OS Auto-Detect Split Download Button -->
+          <div class="smart-download-wrap">
+            <a
+              id="smartDownloadBtn"
+              class="btn btn-primary btn-lg smart-download-main"
+              href="https://github.com/boring-moke/RelayMesh/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+                <path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span id="smartDownloadLabel">Download for Windows (v2.0.0)</span>
+            </a>
+            <button
+              type="button"
+              id="osMenuToggle"
+              class="smart-download-caret"
+              aria-label="Choose another operating system"
+              aria-expanded="false"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+
+            <div id="osMenu" class="os-menu" role="menu">
+              <a class="os-menu-item" data-os-link="windows" href="#" target="_blank" rel="noopener noreferrer">
+                <div>
+                  <strong>Windows (amd64)</strong>
+                  <span class="os-menu-meta">RelayMesh-Master-Desktop-2.0.0-windows-amd64.zip</span>
+                </div>
+                <span>↓</span>
+              </a>
+              <a class="os-menu-item" data-os-link="macos" href="#" target="_blank" rel="noopener noreferrer">
+                <div>
+                  <strong>macOS (Apple Silicon &amp; Intel)</strong>
+                  <span class="os-menu-meta">RelayMesh-Master-Desktop-2.0.0-darwin-universal.zip</span>
+                </div>
+                <span>↓</span>
+              </a>
+              <a class="os-menu-item" data-os-link="linux" href="#" target="_blank" rel="noopener noreferrer">
+                <div>
+                  <strong>Linux Desktop (amd64)</strong>
+                  <span class="os-menu-meta">RelayMesh-Master-Desktop-2.0.0-linux-amd64.tar.gz</span>
+                </div>
+                <span>↓</span>
+              </a>
+              <a class="os-menu-item" data-os-link="android" href="#" target="_blank" rel="noopener noreferrer">
+                <div>
+                  <strong>Android (Master APK)</strong>
+                  <span class="os-menu-meta">RelayMesh-Master-Mobile-2.0.0-android-universal.apk</span>
+                </div>
+                <span>↓</span>
+              </a>
+              <a class="os-menu-item" data-os-link="ios" href="#" target="_blank" rel="noopener noreferrer">
+                <div>
+                  <strong>iPhone / iPad (Master IPA)</strong>
+                  <span class="os-menu-meta">RelayMesh-Master-Mobile-2.0.0-ios-arm64.ipa</span>
+                </div>
+                <span>↓</span>
+              </a>
+              <div class="os-menu-divider"></div>
+              <a class="os-menu-item" data-os-link="node" href="#" target="_blank" rel="noopener noreferrer">
+                <div>
+                  <strong data-i18n="hero.downloadNode">Node Client (18+ Archs &amp; Bundles)</strong>
+                  <span class="os-menu-meta">node-v2.0.0 · UI + Headless Daemon</span>
+                </div>
+                <span>→</span>
+              </a>
+              <a class="os-menu-item" data-os-link="relay" href="#" target="_blank" rel="noopener noreferrer">
+                <div>
+                  <strong data-i18n="hero.downloadRelay">Relay Server (Linux amd64)</strong>
+                  <span class="os-menu-meta">relaymesh-relay-server-2.0.0-linux-amd64.tar.gz</span>
+                </div>
+                <span>↓</span>
+              </a>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-secondary btn-lg" data-open-waitlist="founder_pass">
+            <span data-i18n="hero.ctaFounder">Claim Founder Pass ($59 / ¥299)</span>
+          </button>
+
+          <a class="btn btn-ghost btn-lg" href="#kill-switch-demo">
+            <span data-i18n="hero.ctaDemo">Try 0.1s Kill Switch ↓</span>
+          </a>
+        </div>
+
+        <div class="hero-download-meta">
+          <span id="smartAssetBadge" class="mono">RelayMesh-Master-Desktop-2.0.0-windows-amd64.zip</span>
+          <span>·</span>
+          <a id="allReleasesLink" href="https://github.com/boring-moke/RelayMesh/releases" target="_blank" rel="noopener noreferrer" data-i18n="hero.allReleases">
+            All Releases &amp; SHA256SUMS
+          </a>
+          <span>·</span>
+          <a id="aiSkillHeroLink" href="https://github.com/boring-moke/RelayMesh/blob/main/skills/relaymesh-operator/README.md" target="_blank" rel="noopener noreferrer" data-i18n="hero.aiSkillLink">
+            Zero-CLI AI Auto-Installer Skill
+          </a>
+        </div>
+
+        <div class="trust-strip">
+          <span class="trust-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span data-i18n="trust.tls">Single-Port TLS 1.3 (:33000)</span>
+          </span>
+          <span class="trust-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            <span data-i18n="trust.kill">0.1s Host Emergency Kill</span>
+          </span>
+          <span class="trust-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span data-i18n="trust.passcode">Mandatory Rotating Dynamic Passcode</span>
+          </span>
+          <span class="trust-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+            <span data-i18n="trust.mit">100% MIT Open Source · Zero Telemetry</span>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         LIVE INTERACTIVE 0.1s EMERGENCY KILL SWITCH SANDBOX
+         =================================================================== -->
+    <section id="kill-switch-demo" class="sandbox-section">
+      <div class="container">
+        <div id="killSandbox" class="sandbox-shell" data-state="live">
+          <div class="sandbox-topbar">
+            <div class="sandbox-title-group">
+              <span class="live-badge">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span id="sandboxBadgeText" data-i18n="demo.badgeLive">LIVE INTERACTIVE SANDBOX</span>
+              </span>
+              <span class="sandbox-proto mono">
+                TLS 1.3 · relay.example.com:33000 · HMAC-SHA256 · <span id="sandboxFps">60 FPS · 18ms</span>
+              </span>
+            </div>
+
+            <div class="stopwatch-pill" aria-live="polite">
+              <span class="stopwatch-label" data-i18n="demo.stopwatchLabel">Kill Teardown Latency:</span>
+              <span id="killStopwatch" class="stopwatch-value">0.000s</span>
+            </div>
+          </div>
+
+          <div class="sandbox-grid">
+            <!-- LEFT PANE: Remote Controller (Master) -->
+            <div class="sim-pane">
+              <div class="sim-pane-head">
+                <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                <div class="pane-role">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+                  <span data-i18n="demo.masterTitle">Remote Controller (Master)</span>
+                </div>
+                <span id="masterPaneStatus" class="pane-status master-status" data-i18n="demo.masterConnected">STREAMING · E2E</span>
+              </div>
+
+              <div class="master-viewport">
+                <div class="remote-desktop-chrome">
+                  <span class="mono">Host: Studio-Workstation-01 (Win11)</span>
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <span class="mono" style="color:#34d399;">IME · Clipboard</span>
+                    <span class="audio-eq" title="System Audio Sync" aria-hidden="true">
+                      <i></i><i></i><i></i><i></i>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="code-canvas">
+                  <div class="mini-editor">
+                    <div class="mini-tab">
+                      <span>deploy-prod.go — RelayMesh Control Plane</span>
+                      <span style="color:#38bdf8;">UTF-8</span>
+                    </div>
+                    <div class="code-line"><span class="ln">1</span><span><span class="kw">func</span> <span class="fn">VerifySessionHMAC</span>(code, dynamicPass <span class="kw">string</span>) <span class="kw">error</span> {</span></div>
+                    <div class="code-line active-line"><span class="ln">2</span><span>  <span class="kw">if</span> !host.AllowRemoteDesktop || host.Revoked {</span></div>
+                    <div class="code-line"><span class="ln">3</span><span>    <span class="kw">return</span> tunnel.<span class="fn">KillInstant</span>(<span class="str">"zero_residual_frames"</span>)</span></div>
+                    <div class="code-line"><span class="ln">4</span><span>  }</span></div>
+                    <div class="code-line"><span class="ln">5</span><span>  <span class="cmt">// Rotates 8-char passcode on disconnect</span></span></div>
+                  </div>
+
+                  <div class="mini-terminal">
+                    <div class="mini-tab">
+                      <span>Remote Shell (PTY · Encrypted Yamux Stream #14)</span>
+                      <span style="color:#34d399;">● live</span>
+                    </div>
+                    <div class="term-line"><span class="term-prompt">ops@studio-pc:~$</span> relaymesh-node status --pin-verify</div>
+                    <div class="term-line" style="color:#34d399;">[ok] TLS 1.3 fingerprint pinned · 0 plaintext frames</div>
+                    <div class="term-line"><span class="term-prompt">ops@studio-pc:~$</span> <span id="simTerminalTyped">docker compose up -d --build</span><span class="term-caret"></span></div>
+                  </div>
+
+                  <!-- Moving simulated remote cursor -->
+                  <div id="simCursor" class="sim-cursor" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="#38BDF8" stroke="#060913" stroke-width="1.6">
+                      <path d="M5 3l14 9-6.2 1.7L10 20 5 3z" />
+                    </svg>
+                    <span class="sim-cursor-tag" data-i18n="demo.cursorTag">Master Cursor</span>
+                  </div>
+
+                  <div id="simClipboardToast" class="sim-clipboard-toast" data-i18n="demo.clipToast">
+                    ✓ Clipboard &amp; Audio Synced
+                  </div>
+                </div>
+
+                <!-- INSTANT PITCH-BLACK REVOKED OVERLAY -->
+                <div class="revoked-overlay" role="status" aria-live="assertive">
+                  <div class="revoked-shield" aria-hidden="true">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                      <path d="M9 9l6 6m0-6l-6 6" stroke-linecap="round" />
+                    </svg>
+                  </div>
+                  <h3 class="revoked-title" data-i18n="demo.revokedTitle">Remote Session Revoked — Zero Residual Frames</h3>
+                  <p class="revoked-desc" data-i18n="demo.revokedDesc">
+                    Host PC triggered Emergency Kill. Yamux streams terminated, GPU canvas wiped black, shell PID killed, and dynamic passcode auto-rotated.
+                  </p>
+                  <div class="revoked-metrics">
+                    <span class="revoked-chip good">⚡ <span id="revokedTimeChip">0.098s</span></span>
+                    <span class="revoked-chip" data-i18n="demo.chipZero">0 Cached Frames</span>
+                    <span class="revoked-chip" data-i18n="demo.chipRotated">Passcode Rotated</span>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" id="masterReplayBtn" data-i18n="demo.replayBtn">
+                    ↻ Replay Demo
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- CENTER TUNNEL BRIDGE -->
+            <div class="tunnel-bridge" aria-hidden="true">
+              <div class="tunnel-track">
+                <div class="tunnel-pulse"></div>
+              </div>
+              <div class="tunnel-node-badge" id="tunnelBadge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <rect x="3" y="11" width="18" height="11" rx="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- RIGHT PANE: Host PC (Node) -->
+            <div class="sim-pane">
+              <div class="sim-pane-head">
+                <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                <div class="pane-role">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  <span data-i18n="demo.hostTitle">Host PC (RelayMesh Node)</span>
+                </div>
+                <span id="hostPaneStatus" class="pane-status" data-i18n="demo.hostOnline">NODE ONLINE</span>
+              </div>
+
+              <div class="host-body">
+                <div class="host-alert-banner">
+                  <div class="host-alert-top">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    <span id="hostBannerTitle" data-i18n="demo.hostBannerActive">ACTIVE REMOTE SESSION</span>
+                  </div>
+                  <div id="hostBannerSub" class="host-alert-sub" data-i18n="demo.hostBannerSubActive">
+                    Master (MacBook Pro) is currently viewing &amp; controlling your desktop.
+                  </div>
+                  <button type="button" id="emergencyKillBtn" class="kill-btn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+                      <path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10" stroke-linecap="round" />
+                    </svg>
+                    <span id="emergencyKillBtnText" data-i18n="demo.killBtn">EMERGENCY KILL</span>
+                  </button>
+                </div>
+
+                <div class="cred-grid">
+                  <div class="cred-box">
+                    <span class="cred-label" data-i18n="demo.deviceCodeLabel">9-Digit Device Code</span>
+                    <div class="cred-val">847-291-604</div>
+                    <span class="cred-tag" data-i18n="demo.deviceCodeHint">Resettable anytime</span>
+                  </div>
+                  <div id="passcodeBox" class="cred-box">
+                    <span class="cred-label" data-i18n="demo.passcodeLabel">8-Char Dynamic Passcode</span>
+                    <div id="simPasscode" class="cred-val">X9K4-M2P7</div>
+                    <span id="simPasscodeHint" class="cred-tag" data-i18n="demo.passcodeHint">Auto-rotates after session</span>
+                  </div>
+                </div>
+
+                <div class="host-toggles">
+                  <div class="toggle-row">
+                    <span data-i18n="demo.toggleDesktop">Allow Built-in Remote Desktop</span>
+                    <button type="button" id="simDesktopSwitch" class="switch-pill" role="switch" aria-checked="true" aria-label="Allow Built-in Remote Desktop"></button>
+                  </div>
+                  <div class="toggle-row">
+                    <span data-i18n="demo.toggleShell">Allow Remote Terminal Shell</span>
+                    <button type="button" id="simShellSwitch" class="switch-pill" role="switch" aria-checked="true" aria-label="Allow Remote Terminal Shell"></button>
+                  </div>
+                </div>
+
+                <div id="hostAuditLog" class="host-audit">
+                  [session] hmac_verified=true · stream=yamux#14 · click EMERGENCY KILL to test 0.1s teardown
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sandbox-hint">
+            <span data-i18n="demo.footerHint">👆 Click the crimson EMERGENCY KILL button (or flip the Remote Desktop toggle OFF) to feel the real 0.098s teardown &amp; black-screen lock.</span>
+            <span class="mono" style="color:#34d399;" data-i18n="demo.footerSpec">Default-Deny · Zero Static Passwords · 5-Fail Lockout</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECURITY ARCHITECTURE & AI AUTO-DEPLOY BENTO
+         =================================================================== -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow" data-i18n="features.eyebrow">Built for Sovereignty &amp; Speed</div>
+          <h2 class="section-title" data-i18n="features.title">Why Engineers &amp; Prosumers Switch to RelayMesh</h2>
+          <p class="section-desc" data-i18n="features.desc">
+            Every annoyance in legacy remote desktop tools — static password anxiety, 300MB Electron memory hogs, ICP firewall headaches, and painful multi-node setup — eliminated at the protocol layer.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="glass-card bento-card">
+            <div class="bento-icon icon-crimson" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10" stroke-linecap="round"/></svg>
+            </div>
+            <h3 data-i18n="features.c1Title">0.1s Host Kill Switch &amp; Default-Deny</h3>
+            <p data-i18n="features.c1Desc">
+              Newly installed Nodes deny remote desktop &amp; shell by default. Whenever a session is live, a blood-red banner appears — one click kills Yamux streams, shell PIDs, audio, and wipes the remote viewport pitch-black.
+            </p>
+          </article>
+
+          <article class="glass-card bento-card">
+            <div class="bento-icon icon-emerald" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h3 data-i18n="features.c2Title">Zero Static Passwords — Ever</h3>
+            <p data-i18n="features.c2Desc">
+              End-to-end HMAC-SHA256 challenge auth pairs a permanent 9-digit Device Code with an 8-char Dynamic Passcode that auto-rotates (after session / 15m / 1h / 6h / 24h) and locks + rotates after 5 failed attempts.
+            </p>
+          </article>
+
+          <article class="glass-card bento-card">
+            <div class="bento-icon icon-cyan" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+            </div>
+            <h3 data-i18n="features.c3Title">Single-Port TLS 1.3 (:33000) + Cert Pinning</h3>
+            <p data-i18n="features.c3Desc">
+              HTTPS/WSS control plane and Yamux data streams multiplex over one encrypted port — zero plaintext HTTP, constant-time SHA-256 certificate pinning, and no ICP web filing required on Mainland China cloud VPSs.
+            </p>
+          </article>
+
+          <article class="glass-card bento-card">
+            <div class="bento-icon icon-amber" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            </div>
+            <h3 data-i18n="features.c4Title">Pure-Go, Zero-Electron, 18+ Architectures</h3>
+            <p data-i18n="features.c4Desc">
+              Tiny native Wails v2 desktop apps + 18-arch CGO-free headless daemon (Windows, macOS, Linux, ARM, RISC-V, MIPS, iOS, Android). UI and daemon are decoupled — close the window, stay online.
+            </p>
+          </article>
+
+          <article class="glass-card bento-card span-2">
+            <div class="bento-icon icon-violet" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l1.9 5.8L20 10.5l-5 3.6 1.9 5.9L12 16.4 7.1 20 9 14.1l-5-3.6 6.1-1.7L12 3z"/></svg>
+            </div>
+            <h3 data-i18n="features.c5Title">Zero-CLI Deployment: Official AI Operator Skill (Antigravity / Claude Code / Cursor / Codex)</h3>
+            <p data-i18n="features.c5Desc">
+              Never bought a VPS before? Drop <code class="mono">skills/relaymesh-operator</code> into your AI coding assistant. It compares 10 global &amp; China cloud providers, shows a transparent budget sheet before spending $1, sets up passwordless SSH, installs official SHA256-verified binaries, avoids Windows Session 0 black-screen traps, and runs a 7-point security acceptance test.
+            </p>
+            <div class="code-snippet">
+              <code id="aiInstallCmd">mkdir -p ~/.claude/skills &amp;&amp; cp -R skills/relaymesh-operator ~/.claude/skills/relaymesh-operator</code>
+              <button type="button" class="copy-btn" data-copy-target="aiInstallCmd" data-i18n="common.copy">Copy</button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         REAL PRODUCT UI SHOWCASE + OFFICIAL VIDEO DEMOS
+         =================================================================== -->
+    <section id="showcase" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow" data-i18n="showcase.eyebrow">Real v2.0.0 Screenshots — Zero Mockups</div>
+          <h2 class="section-title" data-i18n="showcase.title">Simple Mode by Default. Expert Power One Click Away.</h2>
+          <p class="section-desc" data-i18n="showcase.desc">
+            Inspect the actual native Desktop &amp; Mobile interfaces across Master Console, Node Host, and Expert Multi-Exit Telemetry. Click any screenshot to zoom.
+          </p>
+        </div>
+
+        <div class="gallery-tabs" role="tablist" aria-label="UI Showcase Categories">
+          <button type="button" class="tab-btn active" data-gallery-tab="master" role="tab" aria-selected="true" data-i18n="showcase.tabMaster">Master Console</button>
+          <button type="button" class="tab-btn" data-gallery-tab="node" role="tab" aria-selected="false" data-i18n="showcase.tabNode">Node Host &amp; Kill Switch</button>
+          <button type="button" class="tab-btn" data-gallery-tab="mobile" role="tab" aria-selected="false" data-i18n="showcase.tabMobile">iOS &amp; Android Mobile</button>
+          <button type="button" class="tab-btn" data-gallery-tab="expert" role="tab" aria-selected="false" data-i18n="showcase.tabExpert">Expert &amp; Multi-Exit</button>
+        </div>
+
+        <div id="showcaseGrid" class="showcase-grid">
+          <!-- Populated cleanly & dynamically by app.js from real ./assets/*.png -->
+        </div>
+
+        <div class="video-strip-head">
+          <h3 data-i18n="showcase.videoTitle">Watch 60s–75s Official Product &amp; Story Demos (1080p MP4)</h3>
+          <a id="videoAllLink" data-repo-link="repo" href="https://github.com/boring-moke/RelayMesh" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" data-i18n="showcase.videoAll">
+            Open Full Theater on GitHub →
+          </a>
+        </div>
+
+        <div class="video-grid">
+          <a class="glass-card video-card" data-video-key="promoV2" href="#" target="_blank" rel="noopener noreferrer">
+            <div class="video-thumb">
+              <img src="./assets/cover-promo-v2.jpg" data-asset="cover-promo-v2.jpg" alt="RelayMesh v2.0.0 Feature Promo" loading="lazy" />
+              <span class="play-pill"><span class="play-circle">▶</span></span>
+              <span class="video-duration">01:00</span>
+            </div>
+            <div class="video-info">
+              <h4 data-i18n="videos.v1Title">RelayMesh v2.0.0 Feature Highlights</h4>
+              <p data-i18n="videos.v1Desc">60-second fast-paced overview of security &amp; multi-platform control.</p>
+            </div>
+          </a>
+
+          <a class="glass-card video-card" data-video-key="dramaA" href="#" target="_blank" rel="noopener noreferrer">
+            <div class="video-thumb">
+              <img src="./assets/cover-drama-a.jpg" data-asset="cover-drama-a.jpg" alt="Short Drama Edition A" loading="lazy" />
+              <span class="play-pill"><span class="play-circle">▶</span></span>
+              <span class="video-duration">01:15</span>
+            </div>
+            <div class="video-info">
+              <h4 data-i18n="videos.v2Title">Emergency Hotpot Rescue (Live Action A)</h4>
+              <p data-i18n="videos.v2Desc">Client urgent revision at dinner — rescued from iPhone in 30 seconds.</p>
+            </div>
+          </a>
+
+          <a class="glass-card video-card" data-video-key="dramaMotion" href="#" target="_blank" rel="noopener noreferrer">
+            <div class="video-thumb">
+              <img src="./assets/cover-drama-motion.jpg" data-asset="cover-drama-motion.jpg" alt="UI Motion Showcase" loading="lazy" />
+              <span class="play-pill"><span class="play-circle">▶</span></span>
+              <span class="video-duration">01:15</span>
+            </div>
+            <div class="video-info">
+              <h4 data-i18n="videos.v3Title">Isolated Browser, Shell &amp; Instant Kill</h4>
+              <p data-i18n="videos.v3Desc">Focused UI walkthrough of real desktop, terminal &amp; 0.1s disconnect.</p>
+            </div>
+          </a>
+
+          <a class="glass-card video-card" data-video-key="dramaB" href="#" target="_blank" rel="noopener noreferrer">
+            <div class="video-thumb">
+              <img src="./assets/cover-drama-b.jpg" data-asset="cover-drama-b.jpg" alt="Animated Short Drama B" loading="lazy" />
+              <span class="play-pill"><span class="play-circle">▶</span></span>
+              <span class="video-duration">01:15</span>
+            </div>
+            <div class="video-info">
+              <h4 data-i18n="videos.v4Title">Animated Workplace Twist (Edition B)</h4>
+              <p data-i18n="videos.v4Desc">Pure-code skeletal animation edition of the 5-minute rescue story.</p>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         COMPETITOR COMPARISON MATRIX
+         =================================================================== -->
+    <section id="compare" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow" data-i18n="compare.eyebrow">Honest Architecture Comparison</div>
+          <h2 class="section-title" data-i18n="compare.title">How RelayMesh Stacks Up Against Legacy Tools</h2>
+          <p class="section-desc" data-i18n="compare.desc">
+            Replace separate remote desktop subscriptions, reverse proxies, and VPN seat fees with one MIT-licensed binary.
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th data-i18n="compare.colFeature">Capability</th>
+                <th class="col-rm">RelayMesh v2.0</th>
+                <th>TeamViewer</th>
+                <th>AnyDesk</th>
+                <th>ToDesk / 向日葵</th>
+                <th>RustDesk</th>
+                <th>ZeroTier / Tailscale</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-i18n="compare.r1">Open Source License</td>
+                <td class="col-rm cmp-yes" data-i18n="compare.r1Rm">✓ MIT (Permissive)</td>
+                <td class="cmp-no" data-i18n="compare.proprietary">Proprietary</td>
+                <td class="cmp-no" data-i18n="compare.proprietary">Proprietary</td>
+                <td class="cmp-no" data-i18n="compare.proprietary">Proprietary</td>
+                <td class="cmp-partial">AGPL-3.0</td>
+                <td class="cmp-partial" data-i18n="compare.partialOss">Partial / BSL</td>
+              </tr>
+              <tr>
+                <td data-i18n="compare.r2">0.1s Emergency Kill + Zero Residual Frames</td>
+                <td class="col-rm cmp-yes" data-i18n="compare.r2Rm">✓ Native 0.098s Wipe</td>
+                <td class="cmp-no" data-i18n="compare.no">✕ No</td>
+                <td class="cmp-no" data-i18n="compare.no">✕ No</td>
+                <td class="cmp-no" data-i18n="compare.no">✕ No</td>
+                <td class="cmp-no" data-i18n="compare.no">✕ No</td>
+                <td class="cmp-no">N/A</td>
+              </tr>
+              <tr>
+                <td data-i18n="compare.r3">Mandatory Rotating Passcode (No Static PW)</td>
+                <td class="col-rm cmp-yes" data-i18n="compare.r3Rm">✓ Enforced + 5-Fail Lock</td>
+                <td class="cmp-partial" data-i18n="compare.staticAllowed">Static PW allowed</td>
+                <td class="cmp-partial" data-i18n="compare.staticAllowed">Static PW allowed</td>
+                <td class="cmp-partial" data-i18n="compare.staticAllowed">Static PW allowed</td>
+                <td class="cmp-partial" data-i18n="compare.staticAllowed">Static PW allowed</td>
+                <td class="cmp-no">N/A</td>
+              </tr>
+              <tr>
+                <td data-i18n="compare.r4">Remote Desktop + Shell + Multi-Exit Proxy in 1 Port</td>
+                <td class="col-rm cmp-yes" data-i18n="compare.r4Rm">✓ All-in-One TLS :33000</td>
+                <td class="cmp-no" data-i18n="compare.desktopOnly">Desktop only</td>
+                <td class="cmp-no" data-i18n="compare.desktopOnly">Desktop only</td>
+                <td class="cmp-no" data-i18n="compare.desktopOnly">Desktop only</td>
+                <td class="cmp-no" data-i18n="compare.desktopOnly">Desktop only</td>
+                <td class="cmp-partial" data-i18n="compare.networkOnly">Network only (no GUI)</td>
+              </tr>
+              <tr>
+                <td data-i18n="compare.r5">Binary Footprint &amp; RAM</td>
+                <td class="col-rm cmp-yes" data-i18n="compare.r5Rm">✓ ~8MB Pure Go / Wails</td>
+                <td class="cmp-no">~250MB+</td>
+                <td class="cmp-partial">~30MB</td>
+                <td class="cmp-no">~180MB+</td>
+                <td class="cmp-partial">~45MB</td>
+                <td class="cmp-partial">~35MB</td>
+              </tr>
+              <tr>
+                <td data-i18n="compare.r6">Free Commercial Self-Hosting</td>
+                <td class="col-rm cmp-yes" data-i18n="compare.r6Rm">✓ Unlimited ($4 VPS)</td>
+                <td class="cmp-no" data-i18n="compare.paidPerSeat">Paid per seat</td>
+                <td class="cmp-no" data-i18n="compare.paidPerSeat">Paid per seat</td>
+                <td class="cmp-no" data-i18n="compare.paidPerSeat">Paid per seat</td>
+                <td class="cmp-partial" data-i18n="compare.rustdeskPro">Pro features paid</td>
+                <td class="cmp-partial" data-i18n="compare.nodeCap">Free tier capped</td>
+              </tr>
+              <tr>
+                <td data-i18n="compare.r7">AI Agent 1-Click Cloud Setup Skill</td>
+                <td class="col-rm cmp-yes" data-i18n="compare.r7Rm">✓ Official 6-Phase Skill</td>
+                <td class="cmp-no">✕</td>
+                <td class="cmp-no">✕</td>
+                <td class="cmp-no">✕</td>
+                <td class="cmp-no">✕</td>
+                <td class="cmp-no">✕</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         INTERACTIVE MONTHLY COST & BANDWIDTH CALCULATOR
+         =================================================================== -->
+    <section id="calculator" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow" data-i18n="calc.eyebrow">Interactive Savings Calculator</div>
+          <h2 class="section-title" data-i18n="calc.title">Calculate Your Real Monthly Cost &amp; Annual Savings</h2>
+          <p class="section-desc" data-i18n="calc.desc">
+            Slide your fleet size, daily remote hours, and multi-exit proxy usage to compare legacy seat licenses against RelayMesh Managed Cloud and MIT Self-Hosting.
+          </p>
+        </div>
+
+        <div class="calc-grid">
+          <div class="glass-card calc-controls">
+            <div class="calc-region-row">
+              <span class="calc-region-label" data-i18n="calc.regionLabel">Region &amp; Currency</span>
+              <div class="pill-toggle" role="group" aria-label="Calculator Currency">
+                <button type="button" class="active" data-currency-btn="usd">🌍 Global (USD $)</button>
+                <button type="button" data-currency-btn="cny">🇨🇳 国内 (CNY ¥)</button>
+              </div>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head">
+                <label for="calcDevices" data-i18n="calc.devicesLabel">Connected Devices / Nodes</label>
+                <span id="calcDevicesVal" class="slider-val">12</span>
+              </div>
+              <input id="calcDevices" class="range-input" type="range" min="1" max="200" step="1" value="12" />
+              <div class="slider-ticks"><span>1</span><span>50</span><span>100</span><span>200</span></div>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head">
+                <label for="calcHours" data-i18n="calc.hoursLabel">Daily Active Remote Hours</label>
+                <span id="calcHoursVal" class="slider-val">3.0 h/day</span>
+              </div>
+              <input id="calcHours" class="range-input" type="range" min="0.5" max="12" step="0.5" value="3" />
+              <div class="slider-ticks"><span>0.5h</span><span>4h</span><span>8h</span><span>12h</span></div>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head">
+                <label for="calcProxy" data-i18n="calc.proxyLabel">Multi-Exit Proxy Traffic / Month</label>
+                <span id="calcProxyVal" class="slider-val">40 GB</span>
+              </div>
+              <input id="calcProxy" class="range-input" type="range" min="0" max="500" step="10" value="40" />
+              <div class="slider-ticks"><span>0 GB</span><span>150 GB</span><span>300 GB</span><span>500 GB</span></div>
+            </div>
+
+            <div class="traffic-summary">
+              <span data-i18n="calc.estTrafficLabel">Estimated Monthly Relay Bandwidth</span>
+              <strong id="calcEstTraffic">84 GB / mo</strong>
+            </div>
+          </div>
+
+          <div class="glass-card calc-results">
+            <div class="savings-hero">
+              <div class="savings-label" data-i18n="calc.savingsBadge">Estimated Annual Savings vs Legacy Stack</div>
+              <div id="calcAnnualSavings" class="savings-amount">$1,188 / yr</div>
+              <div id="calcSavingsSub" class="savings-sub">
+                Save 86% with RelayMesh Managed Cloud — or 96% self-hosted on a fixed-traffic VPS.
+              </div>
+            </div>
+
+            <div class="cost-bars">
+              <div class="cost-bar-row">
+                <div class="cost-bar-top">
+                  <div>
+                    <div class="cost-bar-name" id="calcLegacyName">TeamViewer / AnyDesk + ZeroTier</div>
+                    <div class="cost-bar-note" id="calcLegacyNote">Per-seat license + concurrent channels</div>
+                  </div>
+                  <div class="cost-bar-price" id="calcLegacyCost" style="color:#f87171;">$114/mo</div>
+                </div>
+                <div class="bar-track"><div id="barLegacy" class="bar-fill bar-legacy" style="width:100%;"></div></div>
+              </div>
+
+              <div class="cost-bar-row">
+                <div class="cost-bar-top">
+                  <div>
+                    <div class="cost-bar-name" id="calcCloudName">RelayMesh Managed Cloud (Pro)</div>
+                    <div class="cost-bar-note" id="calcCloudNote">Zero-ops managed TLS 1.3 relays · annual billing</div>
+                  </div>
+                  <div class="cost-bar-price" id="calcCloudCost" style="color:#38bdf8;">$11.58/mo</div>
+                </div>
+                <div class="bar-track"><div id="barCloud" class="bar-fill bar-cloud" style="width:18%;"></div></div>
+              </div>
+
+              <div class="cost-bar-row">
+                <div class="cost-bar-top">
+                  <div>
+                    <div class="cost-bar-name" id="calcSelfName">RelayMesh Self-Host (MIT + Fixed VPS)</div>
+                    <div class="cost-bar-note" id="calcSelfNote">$0 MIT software + fixed-traffic $4 VPS</div>
+                  </div>
+                  <div class="cost-bar-price" id="calcSelfCost" style="color:#34d399;">$4.00/mo</div>
+                </div>
+                <div class="bar-track"><div id="barSelf" class="bar-fill bar-self" style="width:8%;"></div></div>
+              </div>
+            </div>
+
+            <div style="margin-top:24px;display:flex;flex-wrap:wrap;gap:10px;">
+              <button type="button" id="calcRecommendBtn" class="btn btn-primary btn-sm" data-open-waitlist="pro">
+                <span data-i18n="calc.ctaCloud">Lock In Recommended Cloud Plan</span>
+              </button>
+              <a class="btn btn-ghost btn-sm" href="#pricing" data-i18n="calc.ctaPricing">View Full Pricing ↓</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         DUAL-CURRENCY PRICING + SPECIAL LAUNCH OFFERS STRIP
+         =================================================================== -->
+    <section id="pricing" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow" data-i18n="pricing.eyebrow">Transparent Dual-Currency Pricing</div>
+          <h2 class="section-title" data-i18n="pricing.title">Free MIT Forever to Self-Host. Affordable Managed Cloud When You Want Zero Ops.</h2>
+          <p class="section-desc" data-i18n="pricing.desc">
+            Switch freely between Global USD and Mainland China CNY pricing — every Managed Cloud tier includes global + CN-friendly TLS 1.3 relays and instant cancellation.
+          </p>
+        </div>
+
+        <div class="pricing-controls">
+          <div class="pill-toggle" role="group" aria-label="Pricing Currency">
+            <button type="button" class="active" data-currency-btn="usd">🌍 Global (USD $)</button>
+            <button type="button" data-currency-btn="cny">🇨🇳 国内 (CNY ¥)</button>
+          </div>
+
+          <div class="pill-toggle" role="group" aria-label="Billing Cycle">
+            <button type="button" data-billing-btn="monthly" data-i18n="pricing.monthly">Monthly</button>
+            <button type="button" class="active" data-billing-btn="annual">
+              <span data-i18n="pricing.annual">Annual</span>
+              <span class="save-badge" data-i18n="pricing.save28">Save 28%</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="pricing-grid">
+          <!-- Community OSS -->
+          <article class="glass-card plan-card">
+            <h3 class="plan-name" data-i18n="pricing.p1Name">Community OSS</h3>
+            <p class="plan-tagline" data-i18n="pricing.p1Tag">Full MIT source &amp; binaries — self-host on any VPS forever.</p>
+            <div class="plan-price-block">
+              <div class="plan-price-row">
+                <span class="plan-price" data-price-plan="community">$0</span>
+                <span class="plan-period" data-i18n="pricing.forever">/ forever</span>
+              </div>
+              <div class="plan-billed" data-i18n="pricing.mitForever">MIT License · Unlimited Devices</div>
+            </div>
+            <ul class="plan-features">
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p1f1">All Desktop, Mobile &amp; 18-arch Node binaries</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p1f2">0.1s Emergency Kill + Rotating Dynamic Passcodes</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p1f3">Single-port TLS 1.3 Relay Server + Docker</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p1f4">Official AI Operator Auto-Deploy Skill included</span></li>
+            </ul>
+            <a id="communityDownloadBtn" class="btn btn-secondary" href="https://github.com/boring-moke/RelayMesh/releases" target="_blank" rel="noopener noreferrer" data-i18n="pricing.p1Cta">
+              Download Free (MIT)
+            </a>
+          </article>
+
+          <!-- Cloud Personal -->
+          <article class="glass-card plan-card">
+            <h3 class="plan-name" data-i18n="pricing.p2Name">Cloud Personal</h3>
+            <p class="plan-tagline" data-i18n="pricing.p2Tag">Skip VPS setup — connect home, work &amp; phone in 30 seconds.</p>
+            <div class="plan-price-block">
+              <div class="plan-price-row">
+                <span class="plan-price" data-price-plan="cloud_personal">$4.08</span>
+                <span class="plan-period" data-i18n="pricing.perMo">/ mo</span>
+              </div>
+              <div class="plan-billed" data-billed-plan="cloud_personal">$49 billed annually (save 31%)</div>
+            </div>
+            <ul class="plan-features">
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p2f1">Up to 5 managed online devices</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p2f2">100 GB / mo low-latency TLS 1.3 relay traffic</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p2f3">Auto-pinned TLS certificates &amp; 1-click QR join</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p2f4">Zero VPS maintenance · Global &amp; CN edge relays</span></li>
+            </ul>
+            <button type="button" class="btn btn-secondary" data-open-waitlist="cloud_personal" data-i18n="pricing.ctaPlan">
+              Get Early-Bird Access
+            </button>
+          </article>
+
+          <!-- Pro (Most Popular) -->
+          <article class="glass-card plan-card featured">
+            <span class="popular-ribbon" data-i18n="pricing.popular">★ Most Popular</span>
+            <h3 class="plan-name" data-i18n="pricing.p3Name">Pro</h3>
+            <p class="plan-tagline" data-i18n="pricing.p3Tag">For power developers, freelancers &amp; multi-region workflows.</p>
+            <div class="plan-price-block">
+              <div class="plan-price-row">
+                <span class="plan-price" data-price-plan="pro">$11.58</span>
+                <span class="plan-period" data-i18n="pricing.perMo">/ mo</span>
+              </div>
+              <div class="plan-billed" data-billed-plan="pro">$139 billed annually (save 22%)</div>
+            </div>
+            <ul class="plan-features">
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p3f1">Up to 25 devices + unlimited mobile controllers</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p3f2">500 GB / mo priority multi-region relay bandwidth</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p3f3">Multi-exit isolated browser profiles &amp; proxy routing</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p3f4">30-day session audit trail &amp; priority support</span></li>
+            </ul>
+            <button type="button" class="btn btn-primary" data-open-waitlist="pro" data-i18n="pricing.ctaPro">
+              Reserve Pro Plan
+            </button>
+          </article>
+
+          <!-- Team / Studio -->
+          <article class="glass-card plan-card">
+            <h3 class="plan-name" data-i18n="pricing.p4Name">Team / Studio</h3>
+            <p class="plan-tagline" data-i18n="pricing.p4Tag">Fleet management, RBAC &amp; pooled traffic for teams.</p>
+            <div class="plan-price-block">
+              <div class="plan-price-row">
+                <span class="plan-price" data-price-plan="team">$30.75</span>
+                <span class="plan-period" data-i18n="pricing.perMo">/ mo</span>
+              </div>
+              <div class="plan-billed" data-billed-plan="team">$369 billed annually (save 21%)</div>
+            </div>
+            <ul class="plan-features">
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p4f1">Up to 100 devices &amp; 10 team operators</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p4f2">2 TB / mo pooled priority relay bandwidth</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p4f3">Role-based device groups &amp; CSV/JSON audit export</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="pricing.p4f4">Dedicated relay region pinning + SLA channel</span></li>
+            </ul>
+            <button type="button" class="btn btn-secondary" data-open-waitlist="team" data-i18n="pricing.ctaTeam">
+              Reserve Team Plan
+            </button>
+          </article>
+        </div>
+
+        <!-- SPECIAL LAUNCH OFFERS STRIP -->
+        <div class="launch-strip">
+          <article class="glass-card offer-card founder">
+            <div>
+              <span class="offer-badge" data-i18n="offers.founderBadge">🔥 Limited 250-Seat Launch Special</span>
+              <div class="offer-head" style="margin-top:12px;">
+                <h3 data-i18n="offers.founderTitle">Founder Pass</h3>
+                <span class="offer-price" data-offer-price="founder_pass">$59</span>
+              </div>
+              <p class="offer-desc" style="margin-top:8px;" data-i18n="offers.founderDesc">
+                One-time payment: Lifetime Self-Host Pro toolkit + 2 full years of RelayMesh Managed Cloud Pro + Founder badge in GitHub &amp; priority feature voting.
+              </p>
+              <div class="seat-bar" aria-hidden="true"><div class="seat-bar-fill"></div></div>
+              <div class="seat-caption">
+                <span data-i18n="offers.seatsLeft">184 / 250 seats remaining</span>
+                <span data-i18n="offers.oneTime">One-time · No renewal</span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-amber" data-open-waitlist="founder_pass" data-i18n="offers.founderCta">
+              Claim Founder Pass →
+            </button>
+          </article>
+
+          <article class="glass-card offer-card">
+            <div>
+              <span class="offer-badge cyan" data-i18n="offers.dfyBadge">🛠️ 30-Min Concierge</span>
+              <div class="offer-head" style="margin-top:12px;">
+                <h3 data-i18n="offers.dfyTitle">Done-For-You Private Relay Setup</h3>
+                <span class="offer-price" data-offer-price="dfy_setup">$39</span>
+              </div>
+              <p class="offer-desc" style="margin-top:8px;" data-i18n="offers.dfyDesc">
+                We deploy &amp; harden your own VPS relay, configure TLS cert pinning, connect your desktop + mobile nodes, and verify the 7-point acceptance checklist live with you.
+              </p>
+            </div>
+            <button type="button" class="btn btn-secondary" data-open-waitlist="dfy_setup" data-i18n="offers.dfyCta">
+              Book 30-Min Setup
+            </button>
+          </article>
+
+          <article class="glass-card offer-card">
+            <div>
+              <span class="offer-badge violet" data-i18n="offers.mspBadge">🏢 Commercial &amp; White-Label</span>
+              <div class="offer-head" style="margin-top:12px;">
+                <h3 data-i18n="offers.mspTitle">MSP / OEM Annual License</h3>
+                <span class="offer-price" data-offer-price="msp_license">$499–$2,999/yr</span>
+              </div>
+              <p class="offer-desc" style="margin-top:8px;" data-i18n="offers.mspDesc">
+                Custom brand signing, private relay clusters, SSO/OIDC hooks, dedicated engineering Slack/WeChat channel, and commercial indemnity SLA.
+              </p>
+            </div>
+            <button type="button" class="btn btn-secondary" data-open-waitlist="msp_license" data-i18n="offers.mspCta">
+              Request Commercial Quote
+            </button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         FAQ SECTION
+         =================================================================== -->
+    <section id="faq" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow" data-i18n="faq.eyebrow">Common Questions</div>
+          <h2 class="section-title" data-i18n="faq.title">Everything You Need to Know Before Launching</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary data-i18n="faq.q1">Is the self-hosted version really MIT open source with no hidden device cap?</summary>
+            <div class="faq-answer" data-i18n="faq.a1">
+              Yes. RelayMesh v2.0.0 core (Master Console, Node UI, 18-architecture Node Service, Mobile apps, Relay Server, and AI Operator Skill) is released under the permissive MIT License. Self-host on a $4/mo VPS or domestic fixed-traffic server with unlimited devices forever.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq.q2">Do I need an ICP website filing to run a Relay Server in Mainland China?</summary>
+            <div class="faq-answer" data-i18n="faq.a2">
+              No. RelayMesh uses a single non-web TLS 1.3 multiplexed port (TCP 33000) directly over your server IP with SHA-256 certificate pinning — no HTTP port 80/443 or domain ICP filing is required. Choose a fixed monthly traffic bundle (e.g., Lighthouse / Alibaba / Huawei Flexus) so you never get surprise bandwidth bills.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq.q3">How does the 0.1s Emergency Kill Switch guarantee zero residual frames?</summary>
+            <div class="faq-answer" data-i18n="faq.a3">
+              When the Host PC clicks Emergency Kill (or toggles remote control off), the Node sends a priority encrypted revocation control frame over TLS 1.3, immediately tears down all active Yamux streams, terminates remote shell child processes and audio capture, rotates the dynamic passcode, and triggers an immediate black-canvas wipe on the Master viewer.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq.q4">If I close the RelayMesh Node window on my office PC, will it disconnect?</summary>
+            <div class="faq-answer" data-i18n="faq.a4">
+              Never. RelayMesh Node strictly separates the lightweight UI from the pure-Go background daemon. Closing the UI window keeps your node steadily online in the background without cluttering your taskbar. On Windows, our installer runs inside your active desktop session so you never hit Session 0 black screens.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq.q5">How do Global (USD) and Mainland China (CNY) payments work for Cloud &amp; Founder Pass?</summary>
+            <div class="faq-answer" data-i18n="faq.a5">
+              Global users pay seamlessly in USD via Card / Creem / Paddle; Mainland China users pay in CNY via Alipay / WeChat / Afdian. Reserve your spot in 10 seconds with the Early-Bird modal to lock in Founder Pass pricing ($59 / ¥299) before the 250-seat cap fills.
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         FINAL CONVERSION CTA
+         =================================================================== -->
+    <section class="section" style="padding-top:20px;">
+      <div class="container">
+        <div class="glass-card cta-banner">
+          <h2 data-i18n="cta.title">Take Back Control of Every Screen You Own.</h2>
+          <p data-i18n="cta.desc">
+            Download the MIT-licensed binaries right now, deploy with your AI assistant in minutes, or lock in one of the 250 Founder Passes.
+          </p>
+          <div class="hero-cta-row" style="margin-bottom:0;">
+            <a id="bottomDownloadBtn" class="btn btn-primary btn-lg" href="https://github.com/boring-moke/RelayMesh/releases" target="_blank" rel="noopener noreferrer" data-i18n="cta.download">
+              Download RelayMesh v2.0.0
+            </a>
+            <button type="button" class="btn btn-amber btn-lg" data-open-waitlist="founder_pass" data-i18n="cta.founder">
+              Reserve Founder Pass ($59 / ¥299)
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       FOOTER
+       ===================================================================== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div style="max-width:340px;">
+          <a class="brand" href="#top">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M5 17L12 5L19 17M8 13.5H16" stroke="#38BDF8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="12" cy="5" r="2.2" fill="#10B981" />
+              </svg>
+            </span>
+            <span>RelayMesh</span>
+          </a>
+          <p style="font-size:0.85rem;color:var(--text-secondary);margin-top:12px;" data-i18n="footer.tagline">
+            Zero-Electron, pure-Go encrypted remote control &amp; multi-exit node platform. Built for speed, privacy, and absolute host sovereignty.
+          </p>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="footer.colProduct">Product</h4>
+          <ul class="footer-links">
+            <li><a href="#kill-switch-demo" data-i18n="nav.demo">0.1s Kill Demo</a></li>
+            <li><a href="#showcase" data-i18n="nav.showcase">Real UI</a></li>
+            <li><a href="#calculator" data-i18n="nav.calculator">Cost Calculator</a></li>
+            <li><a href="#pricing" data-i18n="nav.pricing">Pricing</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="footer.colResources">Resources</h4>
+          <ul class="footer-links">
+            <li><a data-repo-link="releases" href="https://github.com/boring-moke/RelayMesh/releases" target="_blank" rel="noopener noreferrer" data-i18n="footer.releases">Official Releases &amp; SHA256</a></li>
+            <li><a data-repo-link="userManual" href="https://github.com/boring-moke/RelayMesh/blob/main/docs/USER_MANUAL.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.manual">Illustrated User Manual</a></li>
+            <li><a data-repo-link="aiSkillDoc" href="https://github.com/boring-moke/RelayMesh/blob/main/skills/relaymesh-operator/README.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.aiSkill">AI Operator Skill</a></li>
+            <li><a data-repo-link="securityDoc" href="https://github.com/boring-moke/RelayMesh/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.security">Security &amp; Threat Model</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="footer.colCommunity">Community</h4>
+          <ul class="footer-links">
+            <li><a data-repo-link="repo" href="https://github.com/boring-moke/RelayMesh" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
+            <li><a data-repo-link="discussions" href="https://github.com/boring-moke/RelayMesh/discussions" target="_blank" rel="noopener noreferrer" data-i18n="footer.discussions">GitHub Discussions</a></li>
+            <li><a data-repo-link="discord" href="https://github.com/boring-moke/RelayMesh/discussions" target="_blank" rel="noopener noreferrer" data-i18n="footer.discord">Discord / Global Community</a></li>
+            <li><a data-repo-link="wechatGuide" href="https://github.com/boring-moke/RelayMesh/discussions" target="_blank" rel="noopener noreferrer" data-i18n="footer.wechat">中文交流群指引</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 RelayMesh Contributors · <a data-repo-link="mitLicense" href="https://github.com/boring-moke/RelayMesh/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">MIT License</a></span>
+        <span data-i18n="footer.zeroCdn">Zero third-party trackers · Zero external CDNs · Pure static edge delivery</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       WAITLIST / EARLY-BIRD PRE-ORDER MODAL
+       ===================================================================== -->
+  <div id="waitlistModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="waitlistModalTitle" aria-hidden="true">
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="closeWaitlistModal" aria-label="Close modal">✕</button>
+      <h3 id="waitlistModalTitle" data-i18n="modal.title">Reserve Your RelayMesh Plan</h3>
+      <p id="waitlistModalSub" class="modal-sub" data-i18n="modal.subtitle">
+        Lock in v2.0 Launch &amp; Founder pricing today. We'll notify you immediately with your checkout link — zero spam.
+      </p>
+
+      <form id="waitlistForm">
+        <div class="form-group">
+          <label for="wlEmail" data-i18n="modal.emailLabel">Work or Personal Email</label>
+          <input id="wlEmail" name="email" type="email" required class="form-control" placeholder="you@example.com" autocomplete="email" />
+        </div>
+
+        <div class="form-group">
+          <label for="wlPlan" data-i18n="modal.planLabel">Preferred Plan</label>
+          <select id="wlPlan" name="plan" class="form-control">
+            <option value="founder_pass" data-i18n="modal.optFounder">🔥 Founder Pass — $59 / ¥299 (Lifetime Self-Host Pro + 2yr Cloud)</option>
+            <option value="cloud_personal" data-i18n="modal.optPersonal">Cloud Personal — $5.90/mo ($49/yr) | ¥19/mo (¥149/yr)</option>
+            <option value="pro" data-i18n="modal.optPro">★ Pro — $14.90/mo ($139/yr) | ¥49/mo (¥399/yr)</option>
+            <option value="team" data-i18n="modal.optTeam">Team / Studio — $39/mo ($369/yr) | ¥149/mo (¥1,299/yr)</option>
+            <option value="dfy_setup" data-i18n="modal.optDfy">🛠️ Done-For-You 30-Min Private Relay Setup — $39 / ¥199</option>
+            <option value="msp_license" data-i18n="modal.optMsp">🏢 MSP / OEM Annual License — $499–$2,999/yr</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="wlRegion" data-i18n="modal.regionLabel">Region &amp; Preferred Payment</label>
+          <select id="wlRegion" name="region" class="form-control">
+            <option value="global" data-i18n="modal.regGlobal">🌍 Global — USD (Card / Apple Pay / Creem / Paddle)</option>
+            <option value="cn" data-i18n="modal.regCn">🇨🇳 Mainland China — CNY (WeChat / Alipay / Afdian)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="wlUseCase" data-i18n="modal.useCaseLabel">Primary Use Case</label>
+          <select id="wlUseCase" name="useCase" class="form-control">
+            <option value="personal" data-i18n="modal.uc1">Personal Remote Work / Mobile Emergency Rescue</option>
+            <option value="developer" data-i18n="modal.uc2">Developer / Multi-Server / Homelab Fleet</option>
+            <option value="multi_exit" data-i18n="modal.uc3">Multi-Exit Isolated Browser / Cross-Border Ops</option>
+            <option value="team_msp" data-i18n="modal.uc4">Studio / IT Team / MSP Client Support</option>
+          </select>
+        </div>
+
+        <button type="submit" id="wlSubmitBtn" class="btn btn-primary" style="width:100%;margin-top:6px;" data-i18n="modal.submit">
+          Reserve Early-Bird Spot →
+        </button>
+      </form>
+
+      <div id="waitlistReceipt" class="modal-receipt" hidden>
+        <strong style="color:#34d399;font-size:0.98rem;" data-i18n="modal.receiptTitle">✓ Reservation Recorded!</strong>
+        <div><span id="receiptCode" class="receipt-code">RM-2026-0000</span></div>
+        <p id="receiptSummary" style="margin:0;font-size:0.84rem;color:#cbd5e1;line-height:1.55;"></p>
+        <div class="modal-actions-stack">
+          <a id="receiptCheckoutBtn" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer" hidden data-i18n="modal.proceedCheckout">
+            Proceed to Live Checkout →
+          </a>
+          <a id="receiptDiscussionBtn" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener noreferrer" data-i18n="modal.confirmGithub">
+            Confirm Priority Spot on GitHub Discussions →
+          </a>
+          <button type="button" id="receiptCopyBtn" class="btn btn-ghost btn-sm" data-i18n="modal.copyReceipt">
+            Copy Reservation Summary
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       SCREENSHOT LIGHTBOX MODAL
+       ===================================================================== -->
+  <div id="lightboxModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Screenshot preview" aria-hidden="true">
+    <div class="modal-card lightbox-card">
+      <button type="button" class="modal-close" id="closeLightboxModal" aria-label="Close preview">✕</button>
+      <img id="lightboxImg" class="lightbox-img" src="" alt="" />
+      <div id="lightboxCaption" class="lightbox-caption"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

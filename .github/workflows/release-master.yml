@@ -1,0 +1,541 @@
+name: Release Master & Relay (Official Production)
+
+on:
+  push:
+    tags:
+      - 'master-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Official Master release version (e.g. 2.0.0)'
+        required: true
+        default: '2.0.0'
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  GO_MODULE: github.com/relaymesh/relaymesh
+
+jobs:
+  prepare:
+    name: Validate Version & Build Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      commit: ${{ steps.meta.outputs.commit }}
+      build_date: ${{ steps.meta.outputs.build_date }}
+      owner_lower: ${{ steps.meta.outputs.owner_lower }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VER="${{ github.event.inputs.version }}"
+            TAG="master-v${VER#v}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VER="${TAG#master-v}"
+          fi
+          VER="${VER#v}"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "owner_lower=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+  build-relay-server:
+    name: Relay Server (${{ matrix.label }})
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux,   goarch: amd64, goarm: '',  label: linux-amd64,   ext: '',     archive: targz }
+          - { goos: linux,   goarch: arm64, goarm: '',  label: linux-arm64,   ext: '',     archive: targz }
+          - { goos: linux,   goarch: arm,   goarm: '7', label: linux-armv7,   ext: '',     archive: targz }
+          - { goos: linux,   goarch: '386', goarm: '',  label: linux-386,     ext: '',     archive: targz }
+          - { goos: windows, goarch: amd64, goarm: '',  label: windows-amd64, ext: '.exe', archive: zip }
+          - { goos: windows, goarch: arm64, goarm: '',  label: windows-arm64, ext: '.exe', archive: zip }
+          - { goos: darwin,  goarch: amd64, goarm: '',  label: darwin-amd64,  ext: '',     archive: targz }
+          - { goos: darwin,  goarch: arm64, goarm: '',  label: darwin-arm64,  ext: '',     archive: targz }
+          - { goos: freebsd, goarch: amd64, goarm: '',  label: freebsd-amd64, ext: '',     archive: targz }
+          - { goos: freebsd, goarch: arm64, goarm: '',  label: freebsd-arm64, ext: '',     archive: targz }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build Official Relay Server
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          COMMIT="${{ needs.prepare.outputs.commit }}"
+          DATE="${{ needs.prepare.outputs.build_date }}"
+          LDFLAGS="-s -w -X ${GO_MODULE}/pkg/buildinfo.Version=${VER} -X ${GO_MODULE}/pkg/buildinfo.Commit=${COMMIT} -X ${GO_MODULE}/pkg/buildinfo.BuildDate=${DATE}"
+          PKG_DIR="out/relaymesh-relay-server-${VER}-${{ matrix.label }}"
+          BIN_NAME="relaymesh-relay-server${{ matrix.ext }}"
+          mkdir -p "$PKG_DIR" artifacts
+          env CGO_ENABLED=0 GOOS="${{ matrix.goos }}" GOARCH="${{ matrix.goarch }}" GOARM="${{ matrix.goarm }}" \
+            go build -trimpath -ldflags="$LDFLAGS" -o "${PKG_DIR}/${BIN_NAME}" ./cmd/relay-server
+          cp README.md "$PKG_DIR/"
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            (cd out && zip -rq "../artifacts/relaymesh-relay-server-${VER}-${{ matrix.label }}.zip" "relaymesh-relay-server-${VER}-${{ matrix.label }}")
+          else
+            tar -czf "artifacts/relaymesh-relay-server-${VER}-${{ matrix.label }}.tar.gz" -C out "relaymesh-relay-server-${VER}-${{ matrix.label }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relay-server-${{ matrix.label }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-local-daemon:
+    name: Master Local Daemon (${{ matrix.label }})
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: windows, goarch: amd64, goarm: '',  label: windows-amd64, ext: '.exe', archive: zip }
+          - { goos: windows, goarch: arm64, goarm: '',  label: windows-arm64, ext: '.exe', archive: zip }
+          - { goos: linux,   goarch: amd64, goarm: '',  label: linux-amd64,   ext: '',     archive: targz }
+          - { goos: linux,   goarch: arm64, goarm: '',  label: linux-arm64,   ext: '',     archive: targz }
+          - { goos: linux,   goarch: arm,   goarm: '7', label: linux-armv7,   ext: '',     archive: targz }
+          - { goos: linux,   goarch: '386', goarm: '',  label: linux-386,     ext: '',     archive: targz }
+          - { goos: darwin,  goarch: amd64, goarm: '',  label: darwin-amd64,  ext: '',     archive: targz }
+          - { goos: darwin,  goarch: arm64, goarm: '',  label: darwin-arm64,  ext: '',     archive: targz }
+          - { goos: freebsd, goarch: amd64, goarm: '',  label: freebsd-amd64, ext: '',     archive: targz }
+          - { goos: freebsd, goarch: arm64, goarm: '',  label: freebsd-arm64, ext: '',     archive: targz }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build Official Local Daemon
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          COMMIT="${{ needs.prepare.outputs.commit }}"
+          DATE="${{ needs.prepare.outputs.build_date }}"
+          LDFLAGS="-s -w -X ${GO_MODULE}/pkg/buildinfo.Version=${VER} -X ${GO_MODULE}/pkg/buildinfo.Commit=${COMMIT} -X ${GO_MODULE}/pkg/buildinfo.BuildDate=${DATE}"
+          PKG_DIR="out/relaymesh-local-daemon-${VER}-${{ matrix.label }}"
+          BIN_NAME="relaymesh-local-daemon${{ matrix.ext }}"
+          mkdir -p "$PKG_DIR" artifacts
+          env CGO_ENABLED=0 GOOS="${{ matrix.goos }}" GOARCH="${{ matrix.goarch }}" GOARM="${{ matrix.goarm }}" \
+            go build -trimpath -ldflags="$LDFLAGS" -o "${PKG_DIR}/${BIN_NAME}" ./cmd/local-daemon
+          cp README.md "$PKG_DIR/"
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            (cd out && zip -rq "../artifacts/relaymesh-local-daemon-${VER}-${{ matrix.label }}.zip" "relaymesh-local-daemon-${VER}-${{ matrix.label }}")
+          else
+            tar -czf "artifacts/relaymesh-local-daemon-${VER}-${{ matrix.label }}.tar.gz" -C out "relaymesh-local-daemon-${VER}-${{ matrix.label }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-daemon-${{ matrix.label }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-master-desktop:
+    name: Master Console Desktop (${{ matrix.label }})
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, platform: windows/amd64,    label: windows-amd64 }
+          - { runner: windows-latest, platform: windows/arm64,    label: windows-arm64 }
+          - { runner: macos-latest,   platform: darwin/universal, label: darwin-universal }
+          - { runner: ubuntu-latest,  platform: linux/amd64,      label: linux-amd64 }
+          - { runner: ubuntu-24.04-arm, platform: linux/arm64,    label: linux-arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install Linux WebKit2GTK Dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config
+      - name: Install Wails v2 CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.10.1
+      - name: Build Master Frontend
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile || pnpm install
+          pnpm run build
+      - name: Build Master Desktop (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.prepare.outputs.version }}"
+          $commit = "${{ needs.prepare.outputs.commit }}"
+          $date = "${{ needs.prepare.outputs.build_date }}"
+          $ldflags = "-s -w -X github.com/relaymesh/relaymesh/pkg/buildinfo.Version=$ver -X github.com/relaymesh/relaymesh/pkg/buildinfo.Commit=$commit -X github.com/relaymesh/relaymesh/pkg/buildinfo.BuildDate=$date"
+          wails build -clean -s -skipbindings -platform "${{ matrix.platform }}" -ldflags "$ldflags" -o RelayMesh.exe
+          $pkgDir = "out\RelayMesh-Master-Desktop-$ver-${{ matrix.label }}"
+          New-Item -ItemType Directory -Force -Path $pkgDir, artifacts | Out-Null
+          Copy-Item "build\bin\RelayMesh.exe" "$pkgDir\RelayMesh.exe"
+          Copy-Item "README.md" "$pkgDir\README.md"
+          Compress-Archive -Path $pkgDir -DestinationPath "artifacts\RelayMesh-Master-Desktop-$ver-${{ matrix.label }}.zip" -Force
+      - name: Build Master Desktop (macOS Universal)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          COMMIT="${{ needs.prepare.outputs.commit }}"
+          DATE="${{ needs.prepare.outputs.build_date }}"
+          LDFLAGS="-s -w -X ${GO_MODULE}/pkg/buildinfo.Version=${VER} -X ${GO_MODULE}/pkg/buildinfo.Commit=${COMMIT} -X ${GO_MODULE}/pkg/buildinfo.BuildDate=${DATE}"
+          wails build -clean -s -skipbindings -platform "${{ matrix.platform }}" -ldflags "$LDFLAGS"
+          mkdir -p artifacts
+          (cd build/bin && zip -rq "../../artifacts/RelayMesh-Master-Desktop-${VER}-${{ matrix.label }}.zip" RelayMesh.app)
+      - name: Build Master Desktop (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          COMMIT="${{ needs.prepare.outputs.commit }}"
+          DATE="${{ needs.prepare.outputs.build_date }}"
+          LDFLAGS="-s -w -X ${GO_MODULE}/pkg/buildinfo.Version=${VER} -X ${GO_MODULE}/pkg/buildinfo.Commit=${COMMIT} -X ${GO_MODULE}/pkg/buildinfo.BuildDate=${DATE}"
+          wails build -clean -s -skipbindings -tags webkit2_41 -platform "${{ matrix.platform }}" -ldflags "$LDFLAGS" -o RelayMesh
+          PKG_DIR="out/RelayMesh-Master-Desktop-${VER}-${{ matrix.label }}"
+          mkdir -p "$PKG_DIR" artifacts
+          cp build/bin/RelayMesh "$PKG_DIR/"
+          cp README.md "$PKG_DIR/"
+          tar -czf "artifacts/RelayMesh-Master-Desktop-${VER}-${{ matrix.label }}.tar.gz" -C out "RelayMesh-Master-Desktop-${VER}-${{ matrix.label }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: master-desktop-${{ matrix.label }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-master-mobile-android:
+    name: Master Mobile Android (APK + AAR)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install Android NDK & gomobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "${SDK_ROOT}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "${SDK_ROOT}/platform-tools" >> "$GITHUB_PATH"
+          yes | "${SDKMANAGER}" --licenses >/dev/null || true
+          "${SDKMANAGER}" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=${SDK_ROOT}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+      - name: Build Master Frontend Assets
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile || pnpm install
+          pnpm run build
+      - name: Configure Android Release Signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          SECRET_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ANDROID_KEYSTORE_B64}" ]; then
+            echo "Using permanent repository release keystore from ANDROID_KEYSTORE_B64 secret."
+            if [ -z "${SECRET_KEYSTORE_PASSWORD}" ] || [ -z "${SECRET_KEY_ALIAS}" ]; then
+              echo "::error::ANDROID_KEYSTORE_B64 is configured, but ANDROID_KEYSTORE_PASSWORD or ANDROID_KEY_ALIAS secret is missing."
+              exit 1
+            fi
+            KEY_PASS="${SECRET_KEY_PASSWORD:-${SECRET_KEYSTORE_PASSWORD}}"
+            printf '%s' "${ANDROID_KEYSTORE_B64}" | tr -d '\r\n ' | base64 --decode > /tmp/relaymesh-release.jks
+            if [ ! -s /tmp/relaymesh-release.jks ]; then
+              echo "::error::Decoded /tmp/relaymesh-release.jks is empty."
+              exit 1
+            fi
+            chmod 600 /tmp/relaymesh-release.jks
+            {
+              echo "ANDROID_KEYSTORE_PATH=/tmp/relaymesh-release.jks"
+              echo "ANDROID_KEYSTORE_PASSWORD=${SECRET_KEYSTORE_PASSWORD}"
+              echo "ANDROID_KEY_ALIAS=${SECRET_KEY_ALIAS}"
+              echo "ANDROID_KEY_PASSWORD=${KEY_PASS}"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::notice::ANDROID_KEYSTORE_B64 secret is not configured. Generating an ephemeral self-signed RSA 2048 keystore so the APK is 100% signed and installable on Android devices. For seamless in-place upgrades across releases, add permanent repository secrets: ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD."
+            EPHEMERAL_PASS="$(openssl rand -hex 24)"
+            echo "::add-mask::${EPHEMERAL_PASS}"
+            rm -f /tmp/relaymesh-ephemeral.jks
+            keytool -genkeypair -v \
+              -keystore /tmp/relaymesh-ephemeral.jks \
+              -storetype PKCS12 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias relaymesh \
+              -storepass "${EPHEMERAL_PASS}" \
+              -keypass "${EPHEMERAL_PASS}" \
+              -dname "CN=RelayMesh Release, OU=RelayMesh, O=RelayMesh, C=US"
+            chmod 600 /tmp/relaymesh-ephemeral.jks
+            {
+              echo "ANDROID_KEYSTORE_PATH=/tmp/relaymesh-ephemeral.jks"
+              echo "ANDROID_KEYSTORE_PASSWORD=${EPHEMERAL_PASS}"
+              echo "ANDROID_KEY_ALIAS=relaymesh"
+              echo "ANDROID_KEY_PASSWORD=${EPHEMERAL_PASS}"
+            } >> "$GITHUB_ENV"
+          fi
+      - name: Compile Go MasterCore AAR & Signed Android Release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          COMMIT="${{ needs.prepare.outputs.commit }}"
+          DATE="${{ needs.prepare.outputs.build_date }}"
+          VER_CODE="20000"
+          if [[ "${VER}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+            VER_CODE=$(( 10#${BASH_REMATCH[1]} * 10000 + 10#${BASH_REMATCH[2]} * 100 + 10#${BASH_REMATCH[3]} ))
+          fi
+          LDFLAGS="-s -w -X ${GO_MODULE}/pkg/buildinfo.Version=${VER} -X ${GO_MODULE}/pkg/buildinfo.Commit=${COMMIT} -X ${GO_MODULE}/pkg/buildinfo.BuildDate=${DATE}"
+          mkdir -p mobile/master-android/app/libs mobile/master-android/app/src/main/assets/web artifacts
+          cp -r frontend/dist/* mobile/master-android/app/src/main/assets/web/
+          go get golang.org/x/mobile/bind
+          gomobile bind -v -target=android/arm64,android/arm,android/amd64 -androidapi=26 -ldflags="$LDFLAGS" \
+            -o mobile/master-android/app/libs/relaymesh-master-core.aar ./mobile/mastercore
+          (cd mobile/master-android && gradle assembleRelease bundleRelease -PreleaseVersionName="${VER}" -PreleaseVersionCode="${VER_CODE}")
+          APK_DIR="mobile/master-android/app/build/outputs/apk/release"
+          APK_SRC="${APK_DIR}/app-release.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "::error::Expected signed APK not found at ${APK_SRC}. Refusing to publish unsigned APK!"
+            ls -la "$APK_DIR" || true
+            exit 1
+          fi
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER="${SDK_DIR}/build-tools/35.0.0/apksigner"
+          if [ ! -x "$APKSIGNER" ] && [ -n "$SDK_DIR" ]; then
+            APKSIGNER="$(find "${SDK_DIR}/build-tools" -maxdepth 2 -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose --print-certs "$APK_SRC"
+          else
+            VERIFY_OUT="$(jarsigner -verify -verbose -certs "$APK_SRC")"
+            echo "$VERIFY_OUT"
+            grep -q "jar verified." <<<"$VERIFY_OUT"
+          fi
+          AAB_SRC="mobile/master-android/app/build/outputs/bundle/release/app-release.aab"
+          if [ ! -f "$AAB_SRC" ]; then
+            echo "::error::Expected signed AAB not found at ${AAB_SRC}."
+            ls -la mobile/master-android/app/build/outputs/bundle/release || true
+            exit 1
+          fi
+          AAB_VERIFY="$(jarsigner -verify "$AAB_SRC")"
+          echo "$AAB_VERIFY"
+          grep -q "jar verified." <<<"$AAB_VERIFY"
+          cp "$APK_SRC" "artifacts/RelayMesh-Master-Mobile-${VER}-android-universal.apk"
+          cp "$AAB_SRC" "artifacts/RelayMesh-Master-Mobile-${VER}-android.aab"
+          cp mobile/master-android/app/libs/relaymesh-master-core.aar "artifacts/RelayMesh-Master-Core-${VER}-android.aar"
+      - name: Clean Up Keystore
+        if: always()
+        shell: bash
+        run: rm -f /tmp/relaymesh-release.jks /tmp/relaymesh-ephemeral.jks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: master-mobile-android
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-master-mobile-ios:
+    name: Master Mobile iOS / iPadOS (IPA + XCFramework)
+    needs: prepare
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install XcodeGen & gomobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+      - name: Build Master Frontend Assets
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile || pnpm install
+          pnpm run build
+      - name: Compile Go MasterCore XCFramework & iOS IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          COMMIT="${{ needs.prepare.outputs.commit }}"
+          DATE="${{ needs.prepare.outputs.build_date }}"
+          LDFLAGS="-s -w -X ${GO_MODULE}/pkg/buildinfo.Version=${VER} -X ${GO_MODULE}/pkg/buildinfo.Commit=${COMMIT} -X ${GO_MODULE}/pkg/buildinfo.BuildDate=${DATE}"
+          mkdir -p mobile/master-ios/Frameworks mobile/master-ios/WebAssets artifacts
+          cp -r frontend/dist/* mobile/master-ios/WebAssets/
+          go get golang.org/x/mobile/bind
+          gomobile bind -v -target=ios,iossimulator -iosversion=15.0 -ldflags="$LDFLAGS" \
+            -o mobile/master-ios/Frameworks/RelayMeshMasterCore.xcframework ./mobile/mastercore
+          (cd mobile/master-ios/Frameworks && zip -rq "../../../artifacts/RelayMesh-Master-Core-${VER}-ios-xcframework.zip" RelayMeshMasterCore.xcframework)
+          (cd mobile/master-ios && xcodegen generate && xcodebuild -project RelayMeshMaster.xcodeproj -scheme RelayMeshMaster -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MARKETING_VERSION="${VER}" build)
+          mkdir -p out/Payload
+          cp -R mobile/master-ios/build/Build/Products/Release-iphoneos/RelayMeshMaster.app out/Payload/
+          (cd out && zip -rq "../artifacts/RelayMesh-Master-Mobile-${VER}-ios-arm64.ipa" Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: master-mobile-ios
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-relay-docker:
+    name: Relay Server Multi-Arch Docker Image
+    needs: prepare
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/master-v')
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile.relay
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VERSION=${{ needs.prepare.outputs.version }}
+            COMMIT=${{ needs.prepare.outputs.commit }}
+            BUILD_DATE=${{ needs.prepare.outputs.build_date }}
+          tags: |
+            ghcr.io/${{ needs.prepare.outputs.owner_lower }}/relaymesh-relay:${{ needs.prepare.outputs.version }}
+            ghcr.io/${{ needs.prepare.outputs.owner_lower }}/relaymesh-relay:latest
+
+  publish-master-release:
+    name: Audit & Publish Master Release
+    needs: [prepare, build-relay-server, build-local-daemon, build-master-desktop, build-master-mobile-android, build-master-mobile-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: relay-server-*
+          path: release-assets
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: local-daemon-*
+          path: release-assets
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: master-*
+          path: release-assets
+          merge-multiple: true
+      - name: Strict Official Master-Only Audit & SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          if find . -type f | grep -iE '(test|debug|demo|mock|simulat|loadtest|unsigned|exit-service|exit-ui|node-service|node-ui)'; then
+            echo "ERROR: Prohibited test/debug, unsigned, or Node artifact found in Master release!"
+            exit 1
+          fi
+          sha256sum * | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: RelayMesh Master & Relay v${{ needs.prepare.outputs.version }}
+          draft: false
+          prerelease: false
+          files: release-assets/*
+          body: |
+            ## RelayMesh Master & Relay v${{ needs.prepare.outputs.version }} · 总控端与中继服务端正式版
+
+            > **Companion Suite / 配套客户端**：Looking for the remote **RelayMesh Node Client** (desktop UI, headless service & mobile)? Download [`node-v${{ needs.prepare.outputs.version }}`](https://github.com/${{ github.repository }}/releases/tag/node-v${{ needs.prepare.outputs.version }}) ([All Releases](https://github.com/${{ github.repository }}/releases)).
+
+            ### Quick Download / 快捷下载
+
+            | Platform / 平台 | Recommended Download / 推荐下载 | Additional Builds / 其他架构与格式 |
+            | :--- | :--- | :--- |
+            | **Windows** | [Master Desktop (`amd64` .zip)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Master-Desktop-${{ needs.prepare.outputs.version }}-windows-amd64.zip) | [Windows `arm64`](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Master-Desktop-${{ needs.prepare.outputs.version }}-windows-arm64.zip) · [Local Daemon (`amd64`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/relaymesh-local-daemon-${{ needs.prepare.outputs.version }}-windows-amd64.zip) |
+            | **macOS** | [Master Desktop (`Universal` .zip)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Master-Desktop-${{ needs.prepare.outputs.version }}-darwin-universal.zip) | [Local Daemon (`arm64`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/relaymesh-local-daemon-${{ needs.prepare.outputs.version }}-darwin-arm64.tar.gz) · [Local Daemon (`amd64`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/relaymesh-local-daemon-${{ needs.prepare.outputs.version }}-darwin-amd64.tar.gz) |
+            | **Linux** | [Master Desktop (`amd64` .tar.gz)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Master-Desktop-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz) | [Desktop `arm64`](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Master-Desktop-${{ needs.prepare.outputs.version }}-linux-arm64.tar.gz) · [Local Daemon (`amd64`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/relaymesh-local-daemon-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz) |
+            | **Android** | [Master Mobile (Signed `universal` .apk)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Master-Mobile-${{ needs.prepare.outputs.version }}-android-universal.apk) | [Play Bundle (`.aab`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Master-Mobile-${{ needs.prepare.outputs.version }}-android.aab) · [Go Core (`.aar`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Master-Core-${{ needs.prepare.outputs.version }}-android.aar) |
+            | **iOS / iPadOS** | [Master Mobile (`arm64` .ipa)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Master-Mobile-${{ needs.prepare.outputs.version }}-ios-arm64.ipa) | [XCFramework (`.zip`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Master-Core-${{ needs.prepare.outputs.version }}-ios-xcframework.zip) |
+            | **Relay Server / 中继服务端** | [Relay Server (`linux-amd64` .tar.gz)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/relaymesh-relay-server-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz) | [Linux `arm64`](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/relaymesh-relay-server-${{ needs.prepare.outputs.version }}-linux-arm64.tar.gz) · `ghcr.io/${{ needs.prepare.outputs.owner_lower }}/relaymesh-relay:${{ needs.prepare.outputs.version }}` |
+
+            ### Highlights / 本版特性
+            - **Master Console Desktop & Mobile (`RelayMesh-Master-*`)**: Native zero-Electron desktop & mobile control center with Simple/Expert toggle, 9-digit device code + rotating access key remote desktop/terminal, IME sharing, bidirectional clipboard & system audio sync. / 原生轻量总控桌面端与移动端，默认极简模式并支持一键切换专家模式，支持专属设备码+动态密钥端到端校验远程桌面/终端、输入法共享、双向剪贴板与系统声音同步。
+            - **Single-Port TLS 1.3 Relay Server (`relaymesh-relay-server-*`)**: Unified port `:33000` ALPN/TLS 1.3 multiplexing with zero-anonymous anti-replay HMAC-SHA256 control-plane authentication. / 单端口全 TLS 1.3 复用 + 零匿名防重放 HMAC-SHA256 控制面鉴权。
+            - **Headless Local Daemon (`relaymesh-local-daemon-*`)**: Scriptable SOCKS5/HTTP & local control API daemon across Windows, macOS, Linux & FreeBSD. / 跨平台无界面本地代理守护进程。
+
+            ### Checksum Verification / 完整性校验
+            Download [`SHA256SUMS.txt`](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/SHA256SUMS.txt) alongside your archive and verify before running:
+            ```bash
+            # Linux / macOS
+            sha256sum -c SHA256SUMS.txt --ignore-missing
+            # macOS (BSD shasum)
+            shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+            # Windows (PowerShell)
+            Get-FileHash .\RelayMesh-Master-Desktop-${{ needs.prepare.outputs.version }}-windows-amd64.zip -Algorithm SHA256
+            ```

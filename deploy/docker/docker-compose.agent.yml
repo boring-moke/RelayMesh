@@ -1,0 +1,30 @@
+# RelayMesh Node Service — Production Docker Compose
+#
+# Quick start:
+#   1. Copy the repository root `.env.example` to `.env`
+#   2. Set RELAYMESH_RELAY (e.g. relay.example.com:33000), RELAYMESH_TOKEN, and
+#      RELAYMESH_PIN_SHA256 (recommended TLS certificate SHA-256 fingerprint) in `.env`
+#   3. Run: `docker compose --env-file ../../.env -f docker-compose.agent.yml up -d`
+#
+# Never commit real cluster secrets, private hostnames, or production TLS pins.
+services:
+  relaymesh-node:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.agent
+    image: relaymesh-node:2.0.0
+    container_name: relaymesh-node
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      # Single-port TLS 1.3 relay endpoint (e.g. relay.example.com:33000)
+      - RELAYMESH_RELAY=${RELAYMESH_RELAY:-}
+      # Shared cluster authentication secret (must match the relay server)
+      - RELAYMESH_TOKEN=${RELAYMESH_TOKEN:-}
+      # Optional node identity & routing metadata
+      - RELAYMESH_NODE_ID=${RELAYMESH_NODE_ID:-}
+      - RELAYMESH_NODE_NAME=${RELAYMESH_NODE_NAME:-Cloud-Node-01}
+      - RELAYMESH_REGION=${RELAYMESH_REGION:-}
+      - RELAYMESH_TAGS=${RELAYMESH_TAGS:-}
+      # Recommended: lowercase 64-hex SHA-256 TLS certificate fingerprint from relay startup logs
+      - RELAYMESH_PIN_SHA256=${RELAYMESH_PIN_SHA256:-}

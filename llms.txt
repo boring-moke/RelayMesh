@@ -1,0 +1,45 @@
+# RelayMesh v2.0
+
+> Zero-Electron, pure-Go + Wails v2 native desktop, mobile (iOS/Android), and 18-architecture headless node platform for encrypted zero-trust remote control, distributed multi-exit reverse proxying, and extensible application orchestration across 100–1,000+ remote nodes behind NAT.
+
+## Dual-Suite Architecture (Strictly Separated)
+
+- **Suite A — Master & Relay** (`scripts/build-master.ps1`, `.github/workflows/release-master.yml`, tag `master-v*`):
+  - Native Master Desktop Console (`RelayMesh`, Wails v2, Simple & Expert modes)
+  - Master Mobile (`mobile/mastercore`, `mobile/master-android`, `mobile/master-ios`)
+  - Single-port TLS 1.3 Relay Server (`cmd/relay-server` → `relaymesh-relay-server`, 10 OS/CPU targets)
+  - Headless Local Proxy Daemon (`cmd/local-daemon` → `relaymesh-local-daemon`, 10 OS/CPU targets)
+- **Suite B — RelayMesh Node** (`scripts/build-node.ps1`, `.github/workflows/release-node.yml`, tag `node-v*`):
+  - Independent Headless Background Service (`cmd/node-service` → `relaymesh-node-service`, `CGO_ENABLED=0`, 18 OS/CPU targets, Windows SCM / macOS `launchd` / Linux `systemd` + unprivileged user daemon mode)
+  - Decoupled Desktop UI (`apps/node-ui` → `RelayMesh-Node-UI`, zero in-process tunnel; closing the window never disconnects the background service)
+  - Node Mobile (`mobile/nodecore`, `mobile/node-android`, `mobile/node-ios`)
+
+## Security & Protocol v2 Invariants
+
+- Single-port full TLS 1.3 multiplexing (`:33000`): both HTTPS/WSS Control Plane and Yamux Data Plane run encrypted over TLS 1.3; plaintext HTTP disabled by default.
+- Anti-replay HMAC-SHA256 handshakes (`Timestamp + Nonce + AuthProof`): shared cluster secrets are never transmitted in plaintext over tunnel or HTTP/WS control frames.
+- Persistent Relay TLS identity (`--data-dir /data/relay.crt,relay.key`): SHA-256 fingerprint stays stable across restarts for strict constant-time `--pin-sha256` certificate pinning.
+- Zero-trust remote control: remote desktop & remote shell are default-deny (`StatusErrAppDenied`); sessions authenticate end-to-end via HMAC-SHA256 using a permanent 9-digit Device Code + mandatory rotating 8-character Dynamic Passcode (`after_session` | `15m` | `1h` | `6h` | `24h`, static passcodes forbidden, 5-failure 60s lockout + auto-rotation).
+- Instant encrypted `revoked` teardown: revoking an authorization toggle or clicking Emergency Disconnect immediately kills Yamux streams, shell processes, clipboard sync, and audio capture and wipes the Master screen.
+- Defense-in-depth egress: Anti-SSRF private/reserved CIDR blocking with DNS-rebinding protection (`pkg/netguard`), per-IP `AuthGuard` brute-force protection, fast dead-peer Yamux watchdog, live in-band metadata refresh (`StreamKindMetaUpdate`), and fail-closed local Kill Switch with zero DNS leak.
+
+## Documentation & Governance
+
+- [Project Overview & Quick Start](README.md): Architecture overview, Docker/CLI quick start, dual-suite release matrix, and documentation index.
+- [AI Agent Operational Manual](docs/AI_AGENT_MANUAL.md): Machine-readable API v1 contracts, proxy & remote-control invariants, SOPs, v2 CLI flags, and error recovery matrix.
+- [Human Illustrated User Manual (中文)](docs/USER_MANUAL.md): Step-by-step illustrated deployment, desktop/mobile usage, and troubleshooting guide.
+- [Architecture Specification](docs/ARCHITECTURE.md): Subsystem map, protocol flows, and decoupled extension interfaces.
+- [Development Prompts & Engineering Log](docs/DEVELOPMENT_PROMPTS.md): Design rationale and iterative engineering history.
+- [Extension & SDK Guide](sdk/README.md): Local REST API v1, WebSocket Event Bus, Declarative Manifests, TypeScript & Python SDKs.
+- [OpenAPI 3.1 Specification](sdk/openapi.yaml): Complete Local Control API v1 schema.
+- [Security Policy](SECURITY.md): Threat model, security controls, production hardening checklist, and responsible disclosure process.
+- [Contributing Guide](CONTRIBUTING.md): Prerequisites, dev setup, testing commands, coding invariants, and PR hygiene.
+- [License](LICENSE): MIT License.
+
+## CI/CD & Official Releases
+
+- [CI Workflow](.github/workflows/ci.yml): `go vet ./...`, `go test -race`, Master & Node UI frontend `tsc && vite build`, and 18-target `cmd/node-service` multi-arch compile verification.
+- [Master & Relay Release Workflow](.github/workflows/release-master.yml): Triggered by `master-v*` tags; publishes official Master Desktop, Relay Server, Local Daemon archives, `SHA256SUMS.txt`, and multi-arch Docker images (`linux/amd64`, `linux/arm64`).
+- [Node Client Release Workflow](.github/workflows/release-node.yml): Triggered by `node-v*` tags; publishes official `RelayMesh-Node-Service` (18 targets), `RelayMesh-Node-UI`, Desktop Bundles, `SHA256SUMS.txt`, and Node Docker images.
+- [Local Master Build Script](scripts/build-master.ps1): Cross-compiles official Suite A packages into `dist/master/` and `release/master/`.
+- [Local Node Build Script](scripts/build-node.ps1): Cross-compiles official Suite B packages into `dist/node/` and `release/node/`.

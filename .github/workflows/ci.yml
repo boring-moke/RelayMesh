@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-test:
+    name: Go Vet & Race Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Go Vet
+        run: |
+          mkdir -p frontend/dist apps/node-ui/frontend/dist
+          touch frontend/dist/.keep apps/node-ui/frontend/dist/.keep
+          go vet ./...
+      - name: Unit & Integration Tests (with -race)
+        run: go test -race -count=1 -timeout 90s ./pkg/... ./internal/... ./mobile/... ./sdk/...
+
+  frontend-check:
+    name: Frontend TypeCheck & Build (Master + Node UI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Build Master Console Frontend
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile || pnpm install
+          pnpm run build
+      - name: Build Node Desktop/Mobile UI Frontend
+        working-directory: apps/node-ui/frontend
+        run: |
+          pnpm install --frozen-lockfile || pnpm install
+          pnpm run build
+
+  cross-compile-matrix:
+    name: Multi-Arch Node Service Compile Check
+    runs-on: ubuntu-latest
+    needs: go-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Verify All 18 Node-Service OS/CPU Targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          TARGETS=(
+            "windows amd64 ''"
+            "windows arm64 ''"
+            "windows 386 ''"
+            "linux amd64 ''"
+            "linux arm64 ''"
+            "linux arm 7"
+            "linux arm 6"
+            "linux 386 ''"
+            "linux riscv64 ''"
+            "linux mips64le ''"
+            "linux mips64 ''"
+            "linux mipsle softfloat"
+            "linux mips softfloat"
+            "darwin amd64 ''"
+            "darwin arm64 ''"
+            "freebsd amd64 ''"
+            "freebsd arm64 ''"
+            "openbsd amd64 ''"
+          )
+          for entry in "${TARGETS[@]}"; do
+            read -r goos goarch extra <<< "$entry"
+            extra="${extra//\'/}"
+            echo "Building node-service for ${goos}/${goarch} (extra=${extra:-none})..."
+            env CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
+              ${extra:+$( [[ "$goarch" == "arm" ]] && echo "GOARM=$extra" || echo "GOMIPS=$extra" )} \
+              go build -trimpath -ldflags="-s -w" -o /tmp/node-service-check ./cmd/node-service
+          done
+          echo "All 18 node-service targets compiled cleanly!"

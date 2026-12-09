@@ -1,0 +1,32 @@
+name: RelayMeshMaster
+options:
+  bundleIdPrefix: com.relaymesh
+  deploymentTarget:
+    iOS: "15.0"
+  xcodeVersion: "16.0"
+
+targets:
+  RelayMeshMaster:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Sources
+      - path: WebAssets
+        type: folder
+    info:
+      path: Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.relaymesh.master
+        PRODUCT_NAME: RelayMeshMaster
+        MARKETING_VERSION: "2.0.0"
+        CURRENT_PROJECT_VERSION: "20000"
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ENABLE_BITCODE: NO
+    dependencies:
+      - framework: Frameworks/RelayMeshMasterCore.xcframework
+        embed: false
+        link: true
+      - sdk: libresolv.tbd

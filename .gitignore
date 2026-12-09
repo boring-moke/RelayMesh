@@ -1,0 +1,72 @@
+# Build outputs & release artifacts
+/dist/
+/release/
+/out/
+/artifacts/
+/build/bin/
+/apps/node-ui/build/bin/
+/apps/node-ui/out/
+/apps/node-ui/artifacts/
+/apps/exit-ui/
+/exit-service
+/node-service
+/relay-server
+/local-daemon
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Frontend dependencies & build cache
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.vite/
+/apps/node-ui/frontend/node_modules/
+/apps/node-ui/frontend/dist/
+/apps/node-ui/frontend/.vite/
+
+# Mobile staged web assets, Gradle caches & compiled Go cores
+/mobile/*/app/src/main/assets/web/
+/mobile/*/app/libs/*.aar
+/mobile/*/app/build/
+/mobile/*/.gradle/
+.gradle/
+local.properties
+/mobile/*/WebAssets/
+/mobile/*/Frameworks/*.xcframework/
+/mobile/*/*.xcodeproj/
+/mobile/*/build/
+
+# Local marketing animation HTML sources, launch media pack & raw character assets
+# (Keep docs/*.md, illustrated HTML/PDF manuals, promo MP4 videos, and sanitized docs/images/* tracked)
+/launch_kit/
+*.mov
+*.mkv
+/docs/assets/
+/docs/RelayMesh_*源码.html
+/docs/RelayMesh_*动画源码.html
+
+# Local runtime state, logs & secrets
+/data/
+/.relaymesh/
+cluster.secret
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.crt
+api_key.txt
+relay.json
+*.log
+*.pid
+*.bak
+*.swp
+
+# OS / IDE clutter
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

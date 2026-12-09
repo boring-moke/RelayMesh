@@ -1,0 +1,798 @@
+openapi: 3.1.0
+info:
+  title: RelayMesh Local Control API
+  version: 1.0.0
+  description: |
+    Stable localhost HTTP REST API and real-time WebSocket Event Stream exposed by the RelayMesh
+    desktop client (`127.0.0.1:19800` by default) for integrating external automation scripts,
+    UI extension panels, monitoring dashboards, and third-party modules.
+
+    ### Authentication
+    All endpoints except `/api/v1/health` and `/api/v1/openapi.yaml` require the local Bearer API key
+    stored in `<dataDir>/api_key.txt`. Pass it via:
+    - `Authorization: Bearer <API_KEY>` header
+    - `X-API-Key: <API_KEY>` header
+    - `?api_key=<API_KEY>` query parameter (primarily for WebSocket clients)
+servers:
+  - url: http://127.0.0.1:19800
+    description: Default RelayMesh local control API server
+security:
+  - BearerAuth: []
+tags:
+  - name: System
+    description: Health, specification, cluster stats, and traffic logs
+  - name: Nodes
+    description: Remote RelayMesh nodes, dedicated channel ports, probes, and tests
+  - name: Apps
+    description: Multi-app template registry (browsers, terminals, scripts, custom executables)
+  - name: Instances
+    description: Running application process instances bound to remote channels
+  - name: Extensions
+    description: Declarative extension manifests, custom node actions, and webhooks
+  - name: Events
+    description: Recent event history and real-time WebSocket event streaming
+paths:
+  /api/v1/health:
+    get:
+      tags: [System]
+      summary: Health check
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: Server health summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  apiVersion: { type: string, example: v1 }
+                  protocolVersion: { type: string, example: 1.0.0 }
+                  timestamp: { type: integer, format: int64 }
+                  uptimeSec: { type: integer, format: int64 }
+  /api/v1/openapi.yaml:
+    get:
+      tags: [System]
+      summary: Download embedded OpenAPI 3.1 specification
+      operationId: getOpenAPISpec
+      security: []
+      responses:
+        '200':
+          description: OpenAPI YAML document
+          content:
+            application/yaml:
+              schema:
+                type: string
+  /api/v1/stats:
+    get:
+      tags: [System]
+      summary: Get global cluster and local gateway statistics
+      operationId: getStats
+      responses:
+        '200':
+          description: Cluster stats snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterStats'
+  /api/v1/nodes:
+    get:
+      tags: [Nodes]
+      summary: List all known remote nodes
+      operationId: listNodes
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [online, offline, degraded] }
+        - name: group
+          in: query
+          schema: { type: string }
+        - name: tag
+          in: query
+          schema: { type: string }
+        - name: q
+          in: query
+          description: Case-insensitive substring search over id, name, alias, exitIp, country, city
+          schema: { type: string }
+      responses:
+        '200':
+          description: Filtered node list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nodes:
+                    type: array
+                    items: { $ref: '#/components/schemas/NodeInfo' }
+                  total: { type: integer }
+  /api/v1/nodes/{id}:
+    get:
+      tags: [Nodes]
+      summary: Get a single remote node
+      operationId: getNode
+      parameters:
+        - $ref: '#/components/parameters/ResourceID'
+      responses:
+        '200':
+          description: Node details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NodeInfo' }
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+    patch:
+      tags: [Nodes]
+      summary: Update local channel configuration for a node
+      operationId: updateNode
+      parameters:
+        - $ref: '#/components/parameters/ResourceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChannelConfigUpdate' }
+      responses:
+        '200':
+          description: Updated node details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NodeInfo' }
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+  /api/v1/nodes/{id}/port:
+    post:
+      tags: [Nodes]
+      summary: Allocate or retrieve a dedicated local SOCKS5/HTTP proxy port for a node
+      operationId: allocateNodePort
+      parameters:
+        - $ref: '#/components/parameters/ResourceID'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                preferredPort: { type: integer }
+      responses:
+        '200':
+          description: Allocated local proxy port details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortAllocResult' }
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+    delete:
+      tags: [Nodes]
+      summary: Release the dedicated local proxy port bound to a node
+      operationId: releaseNodePort
+      parameters:
+        - $ref: '#/components/parameters/ResourceID'
+      responses:
+        '200':
+          description: Port released
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  nodeId: { type: string }
+  /api/v1/nodes/{id}/probe:
+    post:
+      tags: [Nodes]
+      summary: Probe tunnel latency (RTT) to a remote node
+      operationId: probeNode
+      parameters:
+        - $ref: '#/components/parameters/ResourceID'
+      responses:
+        '200':
+          description: Probe result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProbeResult' }
+  /api/v1/nodes/{id}/test:
+    post:
+      tags: [Nodes]
+      summary: Execute an end-to-end HTTP connectivity test through a node channel
+      operationId: testNodeChannel
+      parameters:
+        - $ref: '#/components/parameters/ResourceID'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                targetUrl: { type: string, example: https://ipinfo.io/json }
+      responses:
+        '200':
+          description: Channel connectivity test result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelTestResult' }
+  /api/v1/nodes/{id}/logs:
+    get:
+      tags: [Nodes]
+      summary: Get recent proxied connection logs for a specific node
+      operationId: getNodeLogs
+      parameters:
+        - $ref: '#/components/parameters/ResourceID'
+        - name: limit
+          in: query
+          schema: { type: integer, default: 100 }
+      responses:
+        '200':
+          description: Stream logs for the node
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logs:
+                    type: array
+                    items: { $ref: '#/components/schemas/StreamLogEntry' }
+                  total: { type: integer }
+  /api/v1/logs:
+    get:
+      tags: [System]
+      summary: Get recent global proxied connection logs
+      operationId: getLogs
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 100 }
+      responses:
+        '200':
+          description: Recent global stream logs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logs:
+                    type: array
+                    items: { $ref: '#/components/schemas/StreamLogEntry' }
+                  total: { type: integer }
+  /api/v1/apps:
+    get:
+      tags: [Apps]
+      summary: List all built-in and custom registered app templates
+      operationId: listApps
+      responses:
+        '200':
+          description: Registered app templates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  apps:
+                    type: array
+                    items: { $ref: '#/components/schemas/AppTemplate' }
+                  total: { type: integer }
+    post:
+      tags: [Apps]
+      summary: Create or update an application template
+      operationId: saveApp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppTemplate' }
+      responses:
+        '200':
+          description: Saved application template
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppTemplate' }
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+  /api/v1/apps/{id}:
+    delete:
+      tags: [Apps]
+      summary: Delete a custom application template (built-in templates cannot be deleted)
+      operationId: deleteApp
+      parameters:
+        - $ref: '#/components/parameters/ResourceID'
+      responses:
+        '200':
+          description: Deleted confirmation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  id: { type: string }
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+  /api/v1/instances:
+    get:
+      tags: [Instances]
+      summary: List tracked application instances
+      operationId: listInstances
+      parameters:
+        - name: nodeId
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [running, stopped, error] }
+      responses:
+        '200':
+          description: Tracked instances
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  instances:
+                    type: array
+                    items: { $ref: '#/components/schemas/AppInstance' }
+                  total: { type: integer }
+  /api/v1/instances/launch:
+    post:
+      tags: [Instances]
+      summary: Launch an app template bound to a specific remote node channel
+      operationId: launchInstance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LaunchInstanceRequest' }
+      responses:
+        '201':
+          description: Launched application instance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppInstance' }
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+  /api/v1/instances/{id}:
+    delete:
+      tags: [Instances]
+      summary: Terminate a running application instance
+      operationId: stopInstance
+      parameters:
+        - $ref: '#/components/parameters/ResourceID'
+      responses:
+        '200':
+          description: Instance stopped
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  instanceId: { type: string }
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+  /api/v1/extensions:
+    get:
+      tags: [Extensions]
+      summary: List registered extension manifests
+      operationId: listExtensions
+      responses:
+        '200':
+          description: Extension manifest list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  extensions:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExtensionManifest' }
+                  total: { type: integer }
+    post:
+      tags: [Extensions]
+      summary: Register or upsert a declarative extension manifest
+      operationId: registerExtension
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExtensionManifest' }
+      responses:
+        '201':
+          description: Saved extension manifest
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExtensionManifest' }
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+  /api/v1/extensions/{id}:
+    patch:
+      tags: [Extensions]
+      summary: Update extension settings, enabled state, or endpoints
+      operationId: updateExtension
+      parameters:
+        - $ref: '#/components/parameters/ResourceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManifestPatch' }
+      responses:
+        '200':
+          description: Updated extension manifest
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExtensionManifest' }
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+    delete:
+      tags: [Extensions]
+      summary: Unregister and remove an extension manifest
+      operationId: deleteExtension
+      parameters:
+        - $ref: '#/components/parameters/ResourceID'
+      responses:
+        '200':
+          description: Deleted confirmation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  id: { type: string }
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+  /api/v1/extensions/{id}/actions/{actionId}:
+    post:
+      tags: [Extensions]
+      summary: Trigger a node context action defined by an extension
+      operationId: invokeExtensionAction
+      parameters:
+        - $ref: '#/components/parameters/ResourceID'
+        - name: actionId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nodeId: { type: string }
+                params:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: Action invocation result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActionResult' }
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+  /api/v1/events/recent:
+    get:
+      tags: [Events]
+      summary: Fetch recent events from the in-memory EventBus ring buffer
+      operationId: getRecentEvents
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 200 }
+        - name: type
+          in: query
+          description: Optional event type filter (e.g. node.online, app.launched)
+          schema: { type: string }
+      responses:
+        '200':
+          description: Recent extension events (chronological order)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExtensionEvent' }
+                  total: { type: integer }
+  /api/v1/events/ws:
+    get:
+      tags: [Events]
+      summary: Real-time WebSocket event stream
+      description: |
+        Upgrades to a WebSocket streaming `ExtensionEvent` JSON frames in real time.
+        Authenticate via `Authorization: Bearer <API_KEY>` or `?api_key=<API_KEY>`.
+      operationId: streamEventsWS
+      parameters:
+        - name: api_key
+          in: query
+          schema: { type: string }
+        - name: replay
+          in: query
+          description: Number of recent historical events to replay immediately upon connect
+          schema: { type: integer, default: 0, maximum: 200 }
+        - name: types
+          in: query
+          description: Comma-separated event types to subscribe to (empty = all events)
+          schema: { type: string }
+      responses:
+        '101':
+          description: Switching Protocols (WebSocket established)
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: Local API key persisted in `<dataDir>/api_key.txt`
+  parameters:
+    ResourceID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    ErrorResponse:
+      description: Standard JSON error envelope
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+  schemas:
+    NodeInfo:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        alias: { type: string }
+        group: { type: string }
+        tags: { type: array, items: { type: string } }
+        status: { type: string }
+        simulated: { type: boolean }
+        exitIp: { type: string }
+        country: { type: string }
+        city: { type: string }
+        isp: { type: string }
+        os: { type: string }
+        arch: { type: string }
+        hostname: { type: string }
+        relayId: { type: string }
+        rttMs: { type: integer, format: int64 }
+        txBytes: { type: integer, format: int64 }
+        rxBytes: { type: integer, format: int64 }
+        txBps: { type: integer, format: int64 }
+        rxBps: { type: integer, format: int64 }
+        activeStreams: { type: integer }
+        totalStreams: { type: integer, format: int64 }
+        connectedAt: { type: integer, format: int64 }
+        lastHeartbeat: { type: integer, format: int64 }
+        localPort: { type: integer }
+        killSwitch: { type: boolean }
+        bandwidthLimitKbps: { type: integer, format: int64 }
+        notes: { type: string }
+        boundInstances: { type: integer }
+    ClusterStats:
+      type: object
+      properties:
+        totalNodes: { type: integer }
+        onlineNodes: { type: integer }
+        offlineNodes: { type: integer }
+        simulatedNodes: { type: integer }
+        totalActiveStreams: { type: integer, format: int64 }
+        totalTxBps: { type: integer, format: int64 }
+        totalRxBps: { type: integer, format: int64 }
+        totalTxBytes: { type: integer, format: int64 }
+        totalRxBytes: { type: integer, format: int64 }
+        avgRttMs: { type: integer, format: int64 }
+        relayConnected: { type: boolean }
+        relayAddr: { type: string }
+        relayControlAddr: { type: string }
+        relayId: { type: string }
+        unifiedProxyPort: { type: integer }
+        extensionApiPort: { type: integer }
+        globalKillSwitch: { type: boolean }
+        runningApps: { type: integer }
+        uptimeSec: { type: integer, format: int64 }
+    ChannelConfigUpdate:
+      type: object
+      properties:
+        alias: { type: string }
+        group: { type: string }
+        tags: { type: array, items: { type: string } }
+        notes: { type: string }
+        killSwitch: { type: boolean }
+        bandwidthLimitKbps: { type: integer, format: int64 }
+        localPort: { type: integer }
+    PortAllocResult:
+      type: object
+      properties:
+        nodeId: { type: string }
+        localPort: { type: integer }
+        proxyUrl: { type: string }
+        socksProxyUrl: { type: string }
+        httpProxyUrl: { type: string }
+        unifiedProxyUrl: { type: string }
+    ProbeResult:
+      type: object
+      properties:
+        nodeId: { type: string }
+        reachable: { type: boolean }
+        rttMs: { type: integer, format: int64 }
+        error: { type: string }
+    ChannelTestResult:
+      type: object
+      properties:
+        nodeId: { type: string }
+        ok: { type: boolean }
+        exitIp: { type: string }
+        statusCode: { type: integer }
+        latencyMs: { type: integer, format: int64 }
+        targetUrl: { type: string }
+        error: { type: string }
+    StreamLogEntry:
+      type: object
+      properties:
+        streamId: { type: integer, format: int64 }
+        nodeId: { type: string }
+        targetHost: { type: string }
+        targetPort: { type: integer }
+        protocol: { type: string }
+        status: { type: string }
+        dialMs: { type: integer, format: int64 }
+        txBytes: { type: integer, format: int64 }
+        rxBytes: { type: integer, format: int64 }
+        startedAt: { type: integer, format: int64 }
+        durationMs: { type: integer, format: int64 }
+        error: { type: string }
+    BrowserOptions:
+      type: object
+      properties:
+        browserId: { type: string }
+        disableWebRTC: { type: boolean }
+        injectBadge: { type: boolean }
+        customUserAgent: { type: string }
+        timezone: { type: string }
+        language: { type: string }
+        startUrl: { type: string }
+    AppTemplate:
+      type: object
+      required: [name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        category: { type: string, enum: [browser, cli, script, desktop, custom] }
+        icon: { type: string }
+        description: { type: string }
+        executable: { type: string }
+        argsTemplate: { type: array, items: { type: string } }
+        envTemplate:
+          type: object
+          additionalProperties: { type: string }
+        adapterMode: { type: string, enum: [browser, arg, env, unified] }
+        isolatedProfile: { type: boolean }
+        builtin: { type: boolean }
+        browserOptions: { $ref: '#/components/schemas/BrowserOptions' }
+    AppInstance:
+      type: object
+      properties:
+        instanceId: { type: string }
+        appId: { type: string }
+        appName: { type: string }
+        category: { type: string }
+        nodeId: { type: string }
+        nodeName: { type: string }
+        exitIp: { type: string }
+        localPort: { type: integer }
+        proxyUrl: { type: string }
+        httpProxyUrl: { type: string }
+        pid: { type: integer }
+        status: { type: string, enum: [running, stopped, error] }
+        startedAt: { type: integer, format: int64 }
+        stoppedAt: { type: integer, format: int64 }
+        profileDir: { type: string }
+        windowTitle: { type: string }
+        error: { type: string }
+    LaunchInstanceRequest:
+      type: object
+      required: [appId, nodeId]
+      properties:
+        appId: { type: string }
+        nodeId: { type: string }
+        startUrl: { type: string }
+        extraArgs: { type: array, items: { type: string } }
+    NodeAction:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        icon: { type: string }
+        description: { type: string }
+        kind: { type: string, enum: [webhook, command, url] }
+        endpoint: { type: string }
+        method: { type: string }
+        command: { type: string }
+        args: { type: array, items: { type: string } }
+        headers:
+          type: object
+          additionalProperties: { type: string }
+        confirm: { type: boolean }
+    UIPanel:
+      type: object
+      properties:
+        title: { type: string }
+        icon: { type: string }
+        url: { type: string }
+    ExtensionManifest:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: string }
+        author: { type: string }
+        description: { type: string }
+        icon: { type: string }
+        enabled: { type: boolean }
+        builtin: { type: boolean }
+        homepage: { type: string }
+        baseUrl: { type: string }
+        webhookUrl: { type: string }
+        webhookSecret: { type: string }
+        panel: { $ref: '#/components/schemas/UIPanel' }
+        permissions: { type: array, items: { type: string } }
+        events: { type: array, items: { type: string } }
+        nodeActions:
+          type: array
+          items: { $ref: '#/components/schemas/NodeAction' }
+        settings:
+          type: object
+          additionalProperties: true
+        updatedAt: { type: integer, format: int64 }
+    ManifestPatch:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+        enabled: { type: boolean }
+        baseUrl: { type: string }
+        webhookUrl: { type: string }
+        webhookSecret: { type: string }
+        events: { type: array, items: { type: string } }
+        settings:
+          type: object
+          additionalProperties: true
+    ActionResult:
+      type: object
+      properties:
+        ok: { type: boolean }
+        extensionId: { type: string }
+        actionId: { type: string }
+        statusCode: { type: integer }
+        output: { type: string }
+        data:
+          type: object
+          additionalProperties: true
+        durationMs: { type: integer, format: int64 }
+        error: { type: string }
+    ExtensionEvent:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string }
+        timestamp: { type: integer, format: int64 }
+        nodeId: { type: string }
+        source: { type: string }
+        data:
+          type: object
+          additionalProperties: true

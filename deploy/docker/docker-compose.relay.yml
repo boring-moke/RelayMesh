@@ -1,0 +1,42 @@
+# RelayMesh Relay Server — Production Docker Compose (Single-Port TLS 1.3 :33000)
+#
+# Quick start (prebuilt multi-arch GHCR image, linux/amd64 & linux/arm64):
+#   1. Copy the repository root `.env.example` to `.env`
+#   2. Generate a strong cluster secret: `openssl rand -hex 24`
+#   3. Set RELAYMESH_TOKEN and RELAYMESH_CERT_CN (e.g. relay.example.com or 203.0.113.10) in `.env`
+#   4. Run from repo root:
+#        `docker compose -f deploy/docker/docker-compose.relay.yml up -d`
+#      Or from `deploy/docker/`:
+#        `docker compose --env-file ../../.env -f docker-compose.relay.yml up -d`
+#
+# Never commit real cluster secrets, private hostnames, or private keys.
+services:
+  relaymesh-relay:
+    image: ghcr.io/boring-moke/relaymesh-relay:latest
+    # For source developers: uncomment below to build locally instead of pulling GHCR
+    # build:
+    #   context: ../..
+    #   dockerfile: deploy/docker/Dockerfile.relay
+    container_name: relaymesh-relay
+    restart: unless-stopped
+    env_file:
+      - path: ../../.env
+        required: false
+    ports:
+      - "${RELAYMESH_PORT:-33000}:33000"
+    volumes:
+      - relaymesh_relay_data:/data
+    environment:
+      # Generate with: openssl rand -hex 24 (never use weak/default tokens in production)
+      - RELAYMESH_TOKEN=${RELAYMESH_TOKEN:?Set RELAYMESH_TOKEN in .env}
+      - RELAYMESH_DATA_DIR=/data
+    command:
+      - "--tunnel-addr=:33000"
+      - "--control-addr=:33000"
+      - "--data-dir=/data"
+      - "--relay-id=${RELAYMESH_RELAY_ID:-relay-01}"
+      - "--cert-cn=${RELAYMESH_CERT_CN:-relay.example.com}"
+      - "--max-nodes=${RELAYMESH_MAX_NODES:-1200}"
+
+volumes:
+  relaymesh_relay_data:

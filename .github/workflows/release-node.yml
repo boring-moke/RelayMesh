@@ -1,0 +1,539 @@
+name: Release Node Client (UI & Service Separated)
+
+on:
+  push:
+    tags:
+      - 'node-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Official Node Client release version (e.g. 2.0.0)'
+        required: true
+        default: '2.0.0'
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  GO_MODULE: github.com/relaymesh/relaymesh
+
+jobs:
+  prepare:
+    name: Validate Node Version & Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      commit: ${{ steps.meta.outputs.commit }}
+      build_date: ${{ steps.meta.outputs.build_date }}
+      owner_lower: ${{ steps.meta.outputs.owner_lower }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VER="${{ github.event.inputs.version }}"
+            TAG="node-v${VER#v}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VER="${TAG#node-v}"
+          fi
+          VER="${VER#v}"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "owner_lower=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+  build-node-service:
+    name: Node Background Service (${{ matrix.label }})
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: windows, goarch: amd64,    goarm: '',  gomips: '',          label: windows-amd64,  ext: '.exe', archive: zip }
+          - { goos: windows, goarch: arm64,    goarm: '',  gomips: '',          label: windows-arm64,  ext: '.exe', archive: zip }
+          - { goos: windows, goarch: '386',    goarm: '',  gomips: '',          label: windows-386,    ext: '.exe', archive: zip }
+          - { goos: linux,   goarch: amd64,    goarm: '',  gomips: '',          label: linux-amd64,    ext: '',     archive: targz }
+          - { goos: linux,   goarch: arm64,    goarm: '',  gomips: '',          label: linux-arm64,    ext: '',     archive: targz }
+          - { goos: linux,   goarch: arm,      goarm: '7', gomips: '',          label: linux-armv7,    ext: '',     archive: targz }
+          - { goos: linux,   goarch: arm,      goarm: '6', gomips: '',          label: linux-armv6,    ext: '',     archive: targz }
+          - { goos: linux,   goarch: '386',    goarm: '',  gomips: '',          label: linux-386,      ext: '',     archive: targz }
+          - { goos: linux,   goarch: riscv64,  goarm: '',  gomips: '',          label: linux-riscv64,  ext: '',     archive: targz }
+          - { goos: linux,   goarch: mips64le, goarm: '',  gomips: '',          label: linux-mips64le, ext: '',     archive: targz }
+          - { goos: linux,   goarch: mips64,   goarm: '',  gomips: '',          label: linux-mips64,   ext: '',     archive: targz }
+          - { goos: linux,   goarch: mipsle,   goarm: '',  gomips: 'softfloat', label: linux-mipsle,   ext: '',     archive: targz }
+          - { goos: linux,   goarch: mips,     goarm: '',  gomips: 'softfloat', label: linux-mips,     ext: '',     archive: targz }
+          - { goos: darwin,  goarch: amd64,    goarm: '',  gomips: '',          label: darwin-amd64,   ext: '',     archive: targz }
+          - { goos: darwin,  goarch: arm64,    goarm: '',  gomips: '',          label: darwin-arm64,   ext: '',     archive: targz }
+          - { goos: freebsd, goarch: amd64,    goarm: '',  gomips: '',          label: freebsd-amd64,  ext: '',     archive: targz }
+          - { goos: freebsd, goarch: arm64,    goarm: '',  gomips: '',          label: freebsd-arm64,  ext: '',     archive: targz }
+          - { goos: openbsd, goarch: amd64,    goarm: '',  gomips: '',          label: openbsd-amd64,  ext: '',     archive: targz }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build Pure Headless Node Background Service
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          COMMIT="${{ needs.prepare.outputs.commit }}"
+          DATE="${{ needs.prepare.outputs.build_date }}"
+          LDFLAGS="-s -w -X ${GO_MODULE}/pkg/buildinfo.Version=${VER} -X ${GO_MODULE}/pkg/buildinfo.Commit=${COMMIT} -X ${GO_MODULE}/pkg/buildinfo.BuildDate=${DATE}"
+          PKG_DIR="out/RelayMesh-Node-Service-${VER}-${{ matrix.label }}"
+          BIN_NAME="relaymesh-node-service${{ matrix.ext }}"
+          mkdir -p "$PKG_DIR" artifacts
+          env CGO_ENABLED=0 GOOS="${{ matrix.goos }}" GOARCH="${{ matrix.goarch }}" \
+            GOARM="${{ matrix.goarm }}" GOMIPS="${{ matrix.gomips }}" \
+            go build -trimpath -ldflags="$LDFLAGS" -o "${PKG_DIR}/${BIN_NAME}" ./cmd/node-service
+          cp README.md "$PKG_DIR/"
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            (cd out && zip -rq "../artifacts/RelayMesh-Node-Service-${VER}-${{ matrix.label }}.zip" "RelayMesh-Node-Service-${VER}-${{ matrix.label }}")
+          else
+            tar -czf "artifacts/RelayMesh-Node-Service-${VER}-${{ matrix.label }}.tar.gz" -C out "RelayMesh-Node-Service-${VER}-${{ matrix.label }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: node-service-${{ matrix.label }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-node-ui-desktop:
+    name: Node Desktop UI & Dual-Binary Bundle (${{ matrix.label }})
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, platform: windows/amd64,    goos: windows, goarch: amd64,     label: windows-amd64 }
+          - { runner: windows-latest, platform: windows/arm64,    goos: windows, goarch: arm64,     label: windows-arm64 }
+          - { runner: macos-latest,   platform: darwin/universal, goos: darwin,  goarch: universal, label: darwin-universal }
+          - { runner: ubuntu-latest,  platform: linux/amd64,      goos: linux,   goarch: amd64,     label: linux-amd64 }
+          - { runner: ubuntu-24.04-arm, platform: linux/arm64,    goos: linux,   goarch: arm64,     label: linux-arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/node-ui/frontend/pnpm-lock.yaml
+      - name: Install Linux WebKit2GTK Dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config
+      - name: Install Wails v2 CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.10.1
+      - name: Build Node UI Frontend
+        working-directory: apps/node-ui/frontend
+        run: |
+          pnpm install --frozen-lockfile || pnpm install
+          pnpm run build
+      - name: Build Separated Node UI + Dual-Binary Bundle (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.prepare.outputs.version }}"
+          $commit = "${{ needs.prepare.outputs.commit }}"
+          $date = "${{ needs.prepare.outputs.build_date }}"
+          $ldflags = "-s -w -X github.com/relaymesh/relaymesh/pkg/buildinfo.Version=$ver -X github.com/relaymesh/relaymesh/pkg/buildinfo.Commit=$commit -X github.com/relaymesh/relaymesh/pkg/buildinfo.BuildDate=$date"
+          New-Item -ItemType Directory -Force -Path "apps\node-ui\artifacts", "apps\node-ui\out" | Out-Null
+
+          $env:CGO_ENABLED = "0"; $env:GOOS = "windows"; $env:GOARCH = "${{ matrix.goarch }}"
+          go build -trimpath -ldflags "$ldflags" -o "apps\node-ui\out\relaymesh-node-service.exe" ./cmd/node-service
+          Remove-Item Env:CGO_ENABLED, Env:GOOS, Env:GOARCH
+
+          Push-Location apps\node-ui
+          wails build -clean -s -skipbindings -platform "${{ matrix.platform }}" -ldflags "$ldflags" -o RelayMesh-Node-UI.exe
+
+          $uiDir = "out\RelayMesh-Node-UI-$ver-${{ matrix.label }}"
+          New-Item -ItemType Directory -Force -Path $uiDir | Out-Null
+          Copy-Item "build\bin\RelayMesh-Node-UI.exe" "$uiDir\RelayMesh-Node-UI.exe"
+          Copy-Item "..\..\README.md" "$uiDir\README.md"
+          Compress-Archive -Path $uiDir -DestinationPath "artifacts\RelayMesh-Node-UI-$ver-${{ matrix.label }}.zip" -Force
+
+          $bundleDir = "out\RelayMesh-Node-Desktop-Bundle-$ver-${{ matrix.label }}"
+          New-Item -ItemType Directory -Force -Path $bundleDir | Out-Null
+          Copy-Item "build\bin\RelayMesh-Node-UI.exe" "$bundleDir\RelayMesh-Node-UI.exe"
+          Copy-Item "out\relaymesh-node-service.exe" "$bundleDir\relaymesh-node-service.exe"
+          Copy-Item "..\..\README.md" "$bundleDir\README.md"
+          Compress-Archive -Path $bundleDir -DestinationPath "artifacts\RelayMesh-Node-Desktop-Bundle-$ver-${{ matrix.label }}.zip" -Force
+          Pop-Location
+      - name: Build Separated Node UI + Dual-Binary Bundle (macOS Universal)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          COMMIT="${{ needs.prepare.outputs.commit }}"
+          DATE="${{ needs.prepare.outputs.build_date }}"
+          LDFLAGS="-s -w -X ${GO_MODULE}/pkg/buildinfo.Version=${VER} -X ${GO_MODULE}/pkg/buildinfo.Commit=${COMMIT} -X ${GO_MODULE}/pkg/buildinfo.BuildDate=${DATE}"
+          mkdir -p apps/node-ui/out apps/node-ui/artifacts
+
+          env CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="$LDFLAGS" -o apps/node-ui/out/svc-amd64 ./cmd/node-service
+          env CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="$LDFLAGS" -o apps/node-ui/out/svc-arm64 ./cmd/node-service
+          lipo -create -output apps/node-ui/out/relaymesh-node-service apps/node-ui/out/svc-amd64 apps/node-ui/out/svc-arm64
+          chmod +x apps/node-ui/out/relaymesh-node-service
+
+          (cd apps/node-ui && wails build -clean -s -skipbindings -platform "${{ matrix.platform }}" -ldflags "$LDFLAGS")
+
+          (cd apps/node-ui/build/bin && zip -rq "../../artifacts/RelayMesh-Node-UI-${VER}-${{ matrix.label }}.zip" RelayMesh-Node-UI.app)
+
+          BUNDLE_DIR="apps/node-ui/out/RelayMesh-Node-Desktop-Bundle-${VER}-${{ matrix.label }}"
+          mkdir -p "$BUNDLE_DIR"
+          cp -R apps/node-ui/build/bin/RelayMesh-Node-UI.app "$BUNDLE_DIR/"
+          cp apps/node-ui/out/relaymesh-node-service "$BUNDLE_DIR/RelayMesh-Node-UI.app/Contents/MacOS/relaymesh-node-service"
+          cp apps/node-ui/out/relaymesh-node-service "$BUNDLE_DIR/relaymesh-node-service"
+          cp README.md "$BUNDLE_DIR/"
+          (cd apps/node-ui/out && zip -rq "../artifacts/RelayMesh-Node-Desktop-Bundle-${VER}-${{ matrix.label }}.zip" "RelayMesh-Node-Desktop-Bundle-${VER}-${{ matrix.label }}")
+      - name: Build Separated Node UI + Dual-Binary Bundle (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          COMMIT="${{ needs.prepare.outputs.commit }}"
+          DATE="${{ needs.prepare.outputs.build_date }}"
+          LDFLAGS="-s -w -X ${GO_MODULE}/pkg/buildinfo.Version=${VER} -X ${GO_MODULE}/pkg/buildinfo.Commit=${COMMIT} -X ${GO_MODULE}/pkg/buildinfo.BuildDate=${DATE}"
+          mkdir -p apps/node-ui/out apps/node-ui/artifacts
+
+          env CGO_ENABLED=0 GOOS=linux GOARCH="${{ matrix.goarch }}" go build -trimpath -ldflags="$LDFLAGS" -o apps/node-ui/out/relaymesh-node-service ./cmd/node-service
+
+          (cd apps/node-ui && wails build -clean -s -skipbindings -tags webkit2_41 -platform "${{ matrix.platform }}" -ldflags "$LDFLAGS" -o RelayMesh-Node-UI)
+
+          UI_DIR="apps/node-ui/out/RelayMesh-Node-UI-${VER}-${{ matrix.label }}"
+          mkdir -p "$UI_DIR"
+          cp apps/node-ui/build/bin/RelayMesh-Node-UI "$UI_DIR/"
+          cp README.md "$UI_DIR/"
+          tar -czf "apps/node-ui/artifacts/RelayMesh-Node-UI-${VER}-${{ matrix.label }}.tar.gz" -C apps/node-ui/out "RelayMesh-Node-UI-${VER}-${{ matrix.label }}"
+
+          BUNDLE_DIR="apps/node-ui/out/RelayMesh-Node-Desktop-Bundle-${VER}-${{ matrix.label }}"
+          mkdir -p "$BUNDLE_DIR"
+          cp apps/node-ui/build/bin/RelayMesh-Node-UI "$BUNDLE_DIR/"
+          cp apps/node-ui/out/relaymesh-node-service "$BUNDLE_DIR/"
+          cp README.md "$BUNDLE_DIR/"
+          tar -czf "apps/node-ui/artifacts/RelayMesh-Node-Desktop-Bundle-${VER}-${{ matrix.label }}.tar.gz" -C apps/node-ui/out "RelayMesh-Node-Desktop-Bundle-${VER}-${{ matrix.label }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: node-ui-desktop-${{ matrix.label }}
+          path: apps/node-ui/artifacts/*
+          if-no-files-found: error
+
+  build-node-mobile-android:
+    name: Node Mobile Android (APK + AAB + AAR + CLI)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/node-ui/frontend/pnpm-lock.yaml
+      - name: Install Android NDK & gomobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "${SDK_ROOT}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "${SDK_ROOT}/platform-tools" >> "$GITHUB_PATH"
+          yes | "${SDKMANAGER}" --licenses >/dev/null || true
+          "${SDKMANAGER}" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=${SDK_ROOT}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+      - name: Build Node UI Frontend Assets
+        working-directory: apps/node-ui/frontend
+        run: |
+          pnpm install --frozen-lockfile || pnpm install
+          pnpm run build
+      - name: Configure Android Release Signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          SECRET_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ANDROID_KEYSTORE_B64}" ]; then
+            echo "Using permanent repository release keystore from ANDROID_KEYSTORE_B64 secret."
+            if [ -z "${SECRET_KEYSTORE_PASSWORD}" ] || [ -z "${SECRET_KEY_ALIAS}" ]; then
+              echo "::error::ANDROID_KEYSTORE_B64 is configured, but ANDROID_KEYSTORE_PASSWORD or ANDROID_KEY_ALIAS secret is missing."
+              exit 1
+            fi
+            KEY_PASS="${SECRET_KEY_PASSWORD:-${SECRET_KEYSTORE_PASSWORD}}"
+            printf '%s' "${ANDROID_KEYSTORE_B64}" | tr -d '\r\n ' | base64 --decode > /tmp/relaymesh-release.jks
+            if [ ! -s /tmp/relaymesh-release.jks ]; then
+              echo "::error::Decoded /tmp/relaymesh-release.jks is empty."
+              exit 1
+            fi
+            chmod 600 /tmp/relaymesh-release.jks
+            {
+              echo "ANDROID_KEYSTORE_PATH=/tmp/relaymesh-release.jks"
+              echo "ANDROID_KEYSTORE_PASSWORD=${SECRET_KEYSTORE_PASSWORD}"
+              echo "ANDROID_KEY_ALIAS=${SECRET_KEY_ALIAS}"
+              echo "ANDROID_KEY_PASSWORD=${KEY_PASS}"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::notice::ANDROID_KEYSTORE_B64 secret is not configured. Generating an ephemeral self-signed RSA 2048 keystore so the APK is 100% signed and installable on Android devices. For seamless in-place upgrades across releases, add permanent repository secrets: ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD."
+            EPHEMERAL_PASS="$(openssl rand -hex 24)"
+            echo "::add-mask::${EPHEMERAL_PASS}"
+            rm -f /tmp/relaymesh-ephemeral.jks
+            keytool -genkeypair -v \
+              -keystore /tmp/relaymesh-ephemeral.jks \
+              -storetype PKCS12 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias relaymesh \
+              -storepass "${EPHEMERAL_PASS}" \
+              -keypass "${EPHEMERAL_PASS}" \
+              -dname "CN=RelayMesh Release, OU=RelayMesh, O=RelayMesh, C=US"
+            chmod 600 /tmp/relaymesh-ephemeral.jks
+            {
+              echo "ANDROID_KEYSTORE_PATH=/tmp/relaymesh-ephemeral.jks"
+              echo "ANDROID_KEYSTORE_PASSWORD=${EPHEMERAL_PASS}"
+              echo "ANDROID_KEY_ALIAS=relaymesh"
+              echo "ANDROID_KEY_PASSWORD=${EPHEMERAL_PASS}"
+            } >> "$GITHUB_ENV"
+          fi
+      - name: Compile Go NodeCore AAR, Signed Android APK/AAB & ARM64 CLI Service
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          COMMIT="${{ needs.prepare.outputs.commit }}"
+          DATE="${{ needs.prepare.outputs.build_date }}"
+          VER_CODE="20000"
+          if [[ "${VER}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+            VER_CODE=$(( 10#${BASH_REMATCH[1]} * 10000 + 10#${BASH_REMATCH[2]} * 100 + 10#${BASH_REMATCH[3]} ))
+          fi
+          LDFLAGS="-s -w -X ${GO_MODULE}/pkg/buildinfo.Version=${VER} -X ${GO_MODULE}/pkg/buildinfo.Commit=${COMMIT} -X ${GO_MODULE}/pkg/buildinfo.BuildDate=${DATE}"
+          mkdir -p mobile/node-android/app/libs mobile/node-android/app/src/main/assets/web artifacts
+          cp -r apps/node-ui/frontend/dist/* mobile/node-android/app/src/main/assets/web/
+          go get golang.org/x/mobile/bind
+          gomobile bind -v -target=android/arm64,android/arm,android/amd64 -androidapi=26 -ldflags="$LDFLAGS" \
+            -o mobile/node-android/app/libs/relaymesh-node-core.aar ./mobile/nodecore
+          (cd mobile/node-android && gradle assembleRelease bundleRelease -PreleaseVersionName="${VER}" -PreleaseVersionCode="${VER_CODE}")
+          APK_DIR="mobile/node-android/app/build/outputs/apk/release"
+          APK_SRC="${APK_DIR}/app-release.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "::error::Expected signed APK not found at ${APK_SRC}. Refusing to publish unsigned APK!"
+            ls -la "$APK_DIR" || true
+            exit 1
+          fi
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER="${SDK_DIR}/build-tools/35.0.0/apksigner"
+          if [ ! -x "$APKSIGNER" ] && [ -n "$SDK_DIR" ]; then
+            APKSIGNER="$(find "${SDK_DIR}/build-tools" -maxdepth 2 -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose --print-certs "$APK_SRC"
+          else
+            VERIFY_OUT="$(jarsigner -verify -verbose -certs "$APK_SRC")"
+            echo "$VERIFY_OUT"
+            grep -q "jar verified." <<<"$VERIFY_OUT"
+          fi
+          AAB_SRC="mobile/node-android/app/build/outputs/bundle/release/app-release.aab"
+          if [ ! -f "$AAB_SRC" ]; then
+            echo "::error::Expected signed AAB not found at ${AAB_SRC}."
+            ls -la mobile/node-android/app/build/outputs/bundle/release || true
+            exit 1
+          fi
+          AAB_VERIFY="$(jarsigner -verify "$AAB_SRC")"
+          echo "$AAB_VERIFY"
+          grep -q "jar verified." <<<"$AAB_VERIFY"
+          cp "$APK_SRC" "artifacts/RelayMesh-Node-Mobile-${VER}-android-universal.apk"
+          cp "$AAB_SRC" "artifacts/RelayMesh-Node-Mobile-${VER}-android.aab"
+          cp mobile/node-android/app/libs/relaymesh-node-core.aar "artifacts/RelayMesh-Node-Core-${VER}-android.aar"
+          NDK_CC="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          mkdir -p "out/RelayMesh-Node-Service-${VER}-android-arm64"
+          env CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$NDK_CC" \
+            go build -trimpath -ldflags="$LDFLAGS" -o "out/RelayMesh-Node-Service-${VER}-android-arm64/relaymesh-node-service" ./cmd/node-service
+          cp README.md "out/RelayMesh-Node-Service-${VER}-android-arm64/"
+          tar -czf "artifacts/RelayMesh-Node-Service-${VER}-android-arm64.tar.gz" -C out "RelayMesh-Node-Service-${VER}-android-arm64"
+      - name: Clean Up Keystore
+        if: always()
+        shell: bash
+        run: rm -f /tmp/relaymesh-release.jks /tmp/relaymesh-ephemeral.jks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: node-mobile-android
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-node-mobile-ios:
+    name: Node Mobile iOS / iPadOS (IPA + XCFramework)
+    needs: prepare
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/node-ui/frontend/pnpm-lock.yaml
+      - name: Install XcodeGen & gomobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+      - name: Build Node UI Frontend Assets
+        working-directory: apps/node-ui/frontend
+        run: |
+          pnpm install --frozen-lockfile || pnpm install
+          pnpm run build
+      - name: Compile Go NodeCore XCFramework & iOS IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ needs.prepare.outputs.version }}"
+          COMMIT="${{ needs.prepare.outputs.commit }}"
+          DATE="${{ needs.prepare.outputs.build_date }}"
+          LDFLAGS="-s -w -X ${GO_MODULE}/pkg/buildinfo.Version=${VER} -X ${GO_MODULE}/pkg/buildinfo.Commit=${COMMIT} -X ${GO_MODULE}/pkg/buildinfo.BuildDate=${DATE}"
+          mkdir -p mobile/node-ios/Frameworks mobile/node-ios/WebAssets artifacts
+          cp -r apps/node-ui/frontend/dist/* mobile/node-ios/WebAssets/
+          go get golang.org/x/mobile/bind
+          gomobile bind -v -target=ios,iossimulator -iosversion=15.0 -ldflags="$LDFLAGS" \
+            -o mobile/node-ios/Frameworks/RelayMeshNodeCore.xcframework ./mobile/nodecore
+          (cd mobile/node-ios/Frameworks && zip -rq "../../../artifacts/RelayMesh-Node-Core-${VER}-ios-xcframework.zip" RelayMeshNodeCore.xcframework)
+          (cd mobile/node-ios && xcodegen generate && xcodebuild -project RelayMeshNode.xcodeproj -scheme RelayMeshNode -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MARKETING_VERSION="${VER}" build)
+          mkdir -p out/Payload
+          cp -R mobile/node-ios/build/Build/Products/Release-iphoneos/RelayMeshNode.app out/Payload/
+          (cd out && zip -rq "../artifacts/RelayMesh-Node-Mobile-${VER}-ios-arm64.ipa" Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: node-mobile-ios
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-node-docker:
+    name: Node Service Multi-Arch Docker Image
+    needs: prepare
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/node-v')
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile.agent
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VERSION=${{ needs.prepare.outputs.version }}
+            COMMIT=${{ needs.prepare.outputs.commit }}
+            BUILD_DATE=${{ needs.prepare.outputs.build_date }}
+          tags: |
+            ghcr.io/${{ needs.prepare.outputs.owner_lower }}/relaymesh-node-service:${{ needs.prepare.outputs.version }}
+            ghcr.io/${{ needs.prepare.outputs.owner_lower }}/relaymesh-node-service:latest
+
+  publish-node-release:
+    name: Audit & Publish Node Client Release
+    needs: [prepare, build-node-service, build-node-ui-desktop, build-node-mobile-android, build-node-mobile-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: node-*
+          path: release-assets
+          merge-multiple: true
+      - name: Strict Official Node-Only Audit & SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          if find . -type f | grep -iE '(test|debug|demo|mock|simulat|loadtest|unsigned|master|relay-server|local-daemon|exit-service|exit-ui)'; then
+            echo "ERROR: Prohibited test/debug, unsigned, legacy Exit, or Master/Relay artifact found in Node release!"
+            exit 1
+          fi
+          sha256sum * | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: RelayMesh Node Client v${{ needs.prepare.outputs.version }}
+          draft: false
+          prerelease: false
+          files: release-assets/*
+          body: |
+            ## RelayMesh Node Client v${{ needs.prepare.outputs.version }} · 独立接入节点端正式版
+
+            > **Companion Suite / 配套主控端**：Need the **RelayMesh Master Console & Cloud Relay Server**? Download [`master-v${{ needs.prepare.outputs.version }}`](https://github.com/${{ github.repository }}/releases/tag/master-v${{ needs.prepare.outputs.version }}) ([All Releases](https://github.com/${{ github.repository }}/releases)).
+
+            ### Quick Download / 快捷下载
+
+            | Platform / 平台 | Recommended Download / 推荐下载 | Additional Builds / 其他架构与格式 |
+            | :--- | :--- | :--- |
+            | **Windows** | [Desktop Bundle (`amd64` .zip)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Desktop-Bundle-${{ needs.prepare.outputs.version }}-windows-amd64.zip) | [Bundle `arm64`](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Desktop-Bundle-${{ needs.prepare.outputs.version }}-windows-arm64.zip) · [UI Only (`amd64`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-UI-${{ needs.prepare.outputs.version }}-windows-amd64.zip) |
+            | **macOS** | [Desktop Bundle (`Universal` .zip)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Desktop-Bundle-${{ needs.prepare.outputs.version }}-darwin-universal.zip) | [UI Only (`Universal`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-UI-${{ needs.prepare.outputs.version }}-darwin-universal.zip) · [Service (`arm64`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Service-${{ needs.prepare.outputs.version }}-darwin-arm64.tar.gz) |
+            | **Linux** | [Desktop Bundle (`amd64` .tar.gz)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Desktop-Bundle-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz) | [Bundle `arm64`](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Desktop-Bundle-${{ needs.prepare.outputs.version }}-linux-arm64.tar.gz) · [UI Only (`amd64`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-UI-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz) |
+            | **Android** | [Node Mobile (Signed `universal` .apk)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Mobile-${{ needs.prepare.outputs.version }}-android-universal.apk) | [Play Bundle (`.aab`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Mobile-${{ needs.prepare.outputs.version }}-android.aab) · [Go Core (`.aar`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Core-${{ needs.prepare.outputs.version }}-android.aar) · [ARM64 CLI](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Service-${{ needs.prepare.outputs.version }}-android-arm64.tar.gz) |
+            | **iOS / iPadOS** | [Node Mobile (`arm64` .ipa)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Mobile-${{ needs.prepare.outputs.version }}-ios-arm64.ipa) | [XCFramework (`.zip`)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Core-${{ needs.prepare.outputs.version }}-ios-xcframework.zip) |
+            | **Headless Service / 无界面后台服务 (19 Archs)** | [Node Service (`linux-amd64` .tar.gz)](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Service-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz) | [Linux `arm64`](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Service-${{ needs.prepare.outputs.version }}-linux-arm64.tar.gz) · [Windows `amd64`](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/RelayMesh-Node-Service-${{ needs.prepare.outputs.version }}-windows-amd64.zip) · `ghcr.io/${{ needs.prepare.outputs.owner_lower }}/relaymesh-node-service:${{ needs.prepare.outputs.version }}` |
+
+            ### Highlights / 本版特性
+            - **Zero-Trust Remote Control Security / 安全远程控制升级**：Dedicated 9-digit device code (persistent, resettable) + rotating access key with end-to-end HMAC-SHA256 challenge verification, instant session termination on authorization revoke, IME sharing, bidirectional clipboard & system audio sync. / 专属 9 位设备码（永久、可手动重置）+ 随机动态连接密钥（端到端 HMAC-SHA256 挑战校验）、撤回授权即时安全切断活跃会话、输入法共享、双向剪贴板与系统声音同步。
+            - **Decoupled UI & Background Service / UI 与后台服务完全分离**：`RelayMesh-Node-UI-*` (zero-Electron desktop UI) and `RelayMesh-Node-Service-*` (19 OS × CPU targets including Windows SCM / macOS `launchd` / Linux `systemd` / OpenWrt / `android-arm64`), plus dual-binary `RelayMesh-Node-Desktop-Bundle-*` bundles.
+
+            ### Checksum Verification / 完整性校验
+            Download [`SHA256SUMS.txt`](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/SHA256SUMS.txt) alongside your archive and verify before running:
+            ```bash
+            # Linux / macOS
+            sha256sum -c SHA256SUMS.txt --ignore-missing
+            # macOS (BSD shasum)
+            shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+            # Windows (PowerShell)
+            Get-FileHash .\RelayMesh-Node-Desktop-Bundle-${{ needs.prepare.outputs.version }}-windows-amd64.zip -Algorithm SHA256
+            ```

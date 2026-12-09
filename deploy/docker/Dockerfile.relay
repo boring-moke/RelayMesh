@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+# Multi-arch production Dockerfile for RelayMesh Relay Server (linux/amd64, linux/arm64)
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
+ARG VERSION=2.0.0
+ARG COMMIT=release
+ARG BUILD_DATE=unknown
+
+RUN apk add --no-cache ca-certificates
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY pkg/ ./pkg/
+COPY internal/relay/ ./internal/relay/
+COPY cmd/relay-server/ ./cmd/relay-server/
+
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+    -ldflags="-s -w -X github.com/relaymesh/relaymesh/pkg/buildinfo.Version=${VERSION} -X github.com/relaymesh/relaymesh/pkg/buildinfo.Commit=${COMMIT} -X github.com/relaymesh/relaymesh/pkg/buildinfo.BuildDate=${BUILD_DATE}" \
+    -o /out/relaymesh-relay-server ./cmd/relay-server
+
+FROM scratch
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=builder /out/relaymesh-relay-server /usr/local/bin/relaymesh-relay-server
+VOLUME ["/data"]
+EXPOSE 33000
+ENTRYPOINT ["/usr/local/bin/relaymesh-relay-server"]
+CMD ["--tunnel-addr=:33000", "--control-addr=:33000", "--data-dir=/data"]

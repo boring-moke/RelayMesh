@@ -1,0 +1,74 @@
+{
+  "id": "acme-workflow-suite",
+  "name": "ACME Multi-Channel Workflow Suite",
+  "version": "1.0.0",
+  "author": "Your Team",
+  "description": "Adds a custom sidebar operations panel, per-node webhook & CLI triggers, and real-time channel event subscriptions.",
+  "icon": "layers",
+  "enabled": true,
+  "homepage": "http://127.0.0.1:9400",
+  "baseUrl": "http://127.0.0.1:9400",
+  "webhookUrl": "http://127.0.0.1:9400/api/relaymesh/webhook",
+  "webhookSecret": "change-me-shared-hmac-secret",
+  "panel": {
+    "title": "Workflow Suite",
+    "icon": "layers",
+    "url": "http://127.0.0.1:9400/panel"
+  },
+  "permissions": [
+    "nodes:read",
+    "ports:manage",
+    "apps:launch",
+    "events:read"
+  ],
+  "events": [
+    "node.online",
+    "node.offline",
+    "channel.port_allocated",
+    "app.launched",
+    "app.stopped",
+    "action.triggered"
+  ],
+  "nodeActions": [
+    {
+      "id": "run-task-on-node",
+      "label": "Run Remote Channel Task",
+      "icon": "play",
+      "description": "POSTs the selected node's proxy endpoints and metadata to the extension backend.",
+      "kind": "webhook",
+      "endpoint": "/api/relaymesh/actions/run-task",
+      "method": "POST",
+      "headers": {
+        "X-Extension-Client": "relaymesh-desktop"
+      }
+    },
+    {
+      "id": "inspect-exit-ip",
+      "label": "Quick CLI Egress IP Check",
+      "icon": "terminal",
+      "description": "Runs a local diagnostic command with channel environment variables injected.",
+      "kind": "command",
+      "command": "curl",
+      "args": [
+        "-sS",
+        "--max-time",
+        "10",
+        "-x",
+        "{{SOCKS_URL}}",
+        "https://ipinfo.io/json"
+      ]
+    },
+    {
+      "id": "open-node-detail",
+      "label": "Open Node Dashboard",
+      "icon": "external-link",
+      "description": "Resolves a deep-link URL pre-populated with node ID and channel port.",
+      "kind": "url",
+      "endpoint": "/nodes/{{NODE_ID}}?ip={{EXIT_IP}}&port={{PORT}}"
+    }
+  ],
+  "settings": {
+    "maxConcurrentJobs": 10,
+    "defaultTargetRegion": "auto"
+  }
+}

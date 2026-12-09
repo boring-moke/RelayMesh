@@ -1,0 +1,88 @@
+name: "Bug Report / 缺陷反馈"
+description: "Report a bug or unexpected behavior in RelayMesh Master, Node, Relay Server, or Mobile apps. / 反馈总控端、节点端、中继服务端或移动端的问题。"
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please fill in the fields below and **redact any real tokens, keys, private IPs, or internal hostnames** (use placeholders such as `relay.example.com:33000`).
+        感谢反馈问题！请如实填写以下信息，并务必**隐藏真实令牌、密钥、私网/公网 IP 与敏感主机名**（请使用 `relay.example.com:33000` 等占位符替代）。
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: "Affected Component / 涉及组件"
+      description: "Which RelayMesh binary or app experienced the issue? / 发生问题的模块或客户端"
+      multiple: true
+      options:
+        - "Master Desktop Console (Windows / macOS / Linux)"
+        - "Master Mobile App (Android / iOS)"
+        - "Relay Server (cmd/relay-server / Docker)"
+        - "Master Local Daemon (cmd/local-daemon)"
+        - "Node Desktop UI (RelayMesh-Node-UI)"
+        - "Node Background Service (relaymesh-node-service)"
+        - "Node Mobile App (Android / iOS)"
+        - "SDK / API (TypeScript / Python / Local Control API)"
+        - "Other / 其他"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: "Release Version / 版本号"
+      description: "Exact version tag or output of `--version` (e.g. master-v2.0.0, node-v2.0.0). / 请输入发布版本或 `--version` 输出。"
+      placeholder: "v2.0.0"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: "OS & Architecture / 操作系统与架构"
+      description: "Operating system, version, and CPU architecture on both Master and Node if applicable. / 请注明主控端、节点端或服务端的系统版本及 CPU 架构。"
+      placeholder: "e.g. Windows 11 amd64 (Master) + Ubuntu 24.04 arm64 (Relay) + Android 15 (Node)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: "Bug Description & Expected Behavior / 问题描述与预期行为"
+      description: "Clearly describe what happened vs. what you expected to happen. / 请清晰描述实际现象与预期行为。"
+      placeholder: "Actual behavior / 实际现象...\nExpected behavior / 预期行为..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: "Steps to Reproduce / 复现步骤"
+      description: "Minimal steps to reproduce the issue. / 能够稳定复现的最小步骤。"
+      placeholder: |
+        1. Start relay server on `relay.example.com:33000`
+        2. Connect Node client with ...
+        3. Trigger ...
+        4. Observe error ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Sanitized Logs / 脱敏日志"
+      description: "Paste relevant logs or screenshots. Ensure all `RELAYMESH_TOKEN`, access keys, and real IPs are removed! / 请粘贴脱敏后的关键日志或报错，切勿包含真实密钥与公网 IP。"
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: "Security & Pre-Flight Checklist / 提交前确认"
+      options:
+        - label: "I have searched existing issues to avoid duplicates. / 我已搜索现有 Issue，确认未重复提交。"
+          required: true
+        - label: "I have redacted all secrets, cluster tokens, private IPs, and personal hostnames from my report. / 我已对日志和截图中的密钥、令牌与真实地址完成脱敏。"
+          required: true

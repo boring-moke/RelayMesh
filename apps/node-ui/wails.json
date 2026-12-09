@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "RelayMesh-Node-UI",
+  "outputfilename": "RelayMesh-Node-UI",
+  "frontend:install": "pnpm install",
+  "frontend:build": "pnpm run build",
+  "frontend:dev:watcher": "pnpm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "RelayMesh Engineering"
+  },
+  "info": {
+    "companyName": "RelayMesh",
+    "productName": "RelayMesh Node Desktop UI",
+    "productVersion": "2.0.0",
+    "copyright": "Copyright (c) 2026 RelayMesh",
+    "comments": "Decoupled native desktop UI controller for relaymesh-node-service (zero Electron)"
+  }
+}

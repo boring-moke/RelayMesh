@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "RelayMesh",
+  "outputfilename": "RelayMesh",
+  "frontend:install": "pnpm install",
+  "frontend:build": "pnpm run build",
+  "frontend:dev:watcher": "pnpm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "RelayMesh Engineering"
+  },
+  "info": {
+    "companyName": "RelayMesh",
+    "productName": "RelayMesh Distributed Node & Network Control Center",
+    "productVersion": "2.0.0",
+    "copyright": "Copyright (c) 2026 RelayMesh",
+    "comments": "Native WebView2 distributed node control, remote desktop/shell & reverse proxy console (zero Electron)"
+  }
+}
